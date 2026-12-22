@@ -1,0 +1,76 @@
+# Gift Wrap Calculator Backlog
+
+Derived from [README.md](README.md). Items are ordered by roadmap phase. Within each phase, they run in suggested build order. Size is S, M or L.
+
+## Phase 0: Foundations
+| # | Item | Size |
+|---|------|------|
+| 0.1 | Decide the stack and repo layout: Vue 3 + TS frontend, ASP.NET Core API, and a standalone engine library that has no UI or provider dependencies | S |
+| 0.2 | Set up CI with build, lint and unit tests, and keep secrets out of source control (user-secrets or env vars, `.gitignore`) | S |
+| 0.3 | Define the domain model: Box, Gift, Roll, Leftover Sheet, Sheet Requirement, Layout and Placement. Store all values in one internal unit | M |
+| 0.4 | Spike: physically wrap 3-5 representative boxes to validate the seam and end-fold formula (C/2 per end plus margin) | M |
+
+## Phase 1: Manual entry and sheet calculation (MVP)
+- **1.1** Unit handling: inches and cm, with conversion and display rounding (S)
+- **1.2** Sheet-size calculator: `2(B+C)+seam` by `A+2×end`, with configurable seam and end allowances (M)
+- **1.3** Enumerate distinct axis permutations (A/B/C) and sheet rotations. Dedupe symmetric boxes (M)
+- **1.4** Unit tests with known box sizes, permutations, quantities and conversions (M)
+- **1.5** UI: gift list form with name, L×W×H, quantity, unit toggle and validation (M)
+- **1.6** UI: roll entry with width and available length (S)
+- **1.7** Results summary: paper required and per-gift sheet size (S)
+- **1.8** Edit and recalculate flow (S)
+- **1.9** Error handling for missing dimensions and boxes wider than any roll (S)
+
+## Phase 2: Multi-gift optimizer and diagrams
+- **2.1** Sequential-cut baseline, which is also the comparison benchmark (M)
+- **2.2** Deterministic heuristic: shelf/guillotine strip packing across the whole gift list, choosing orientation per gift (L)
+- **2.3** Layout validator: no overlaps, everything within paper bounds, every gift placed. Used in tests and at runtime (M)
+- **2.4** Objective ordering: wrap all gifts, then minimize roll length, then waste and cut complexity (M)
+- **2.5** Report: paper used, rolls needed, utilization, waste, and unfittable gifts listed explicitly (M)
+- **2.6** SVG cutting diagram: scaled, labeled and dimensioned, with placement instructions for each box (L)
+- **2.7** Property/fuzz tests of the optimizer against the validator and the baseline (M)
+- **2.8** Guillotine/straight-cut preference as a secondary objective (M)
+
+## Phase 3: Inventory and persistence
+- **3.1** SQLite schema and data access for rolls, leftovers and gifts (M)
+- **3.2** Roll CRUD: name, pattern, width and remaining length (M)
+- **3.3** Leftover sheet tracking, with the optimizer able to place gifts on leftovers first (L)
+- **3.4** Distinguish reusable remnants from discarded waste, with a configurable minimum usable size (S)
+- **3.5** Per-gift paper restriction (S)
+- **3.6** "Confirm actual cuts" flow that updates inventory and creates new leftovers (M)
+- **3.7** Multi-roll optimization that minimizes new paper purchases (L)
+
+## Phase 4: Product lookup
+- **4.1** Spike: verify Brickset API access, licensing, quotas and whether packaging dimensions exist. Do the same for BrickLink and UPCitemdb (M). This blocks the rest of this phase.
+- **4.2** Provider abstraction interface, so the engine is independent of providers (S)
+- **4.3** LEGO set number lookup (M)
+- **4.4** UPC-A/EAN-13 entry, with check-digit validation (S)
+- **4.5** UPCitemdb general lookup (M)
+- **4.6** Dimension provenance: store source and confidence, allow manual override (M)
+- **4.7** Local cache of verified measurements (M)
+- **4.8** Graceful fallback to manual entry on failure, missing data or rate limits (S)
+- **4.9** Secure API credential handling (S)
+
+## Phase 5: Scanning and mobile
+- **5.1** Keyboard-wedge scanner support (USB/Bluetooth) (S)
+- **5.2** Camera scanning with ZXing (M)
+- **5.3** Responsive and PWA layout, tested on a phone (M)
+- **5.4** Printable cut plan, with print output matching on-screen dimensions (M)
+- **5.5** A test or check that the printed and on-screen diagrams match the calculated cuts (S)
+
+## Phase 6: Advanced
+- **6.1** Directional pattern support: no-rotate constraint per paper (M)
+- **6.2** OR-Tools CP-SAT solver with a time bound. Report optimality only when proven (L)
+- **6.3** Compare the solver against the heuristic and baseline (M)
+- **6.4** Alternative wrapping techniques, such as diagonal or pleated (L)
+- **6.5** Non-rectangular items (cylinders and similar), if there is demand (L)
+
+## Cross-cutting and open questions
+- Decide whether the API is needed for the MVP. The optimizer could run client-side, with the backend added only for lookups and sync.
+- Decide whether a user's inventory and cache are single-user and local, or whether accounts are needed.
+- Define the default seam overlap and margin values, based on the Phase 0 physical test.
+- Decide how to handle a gift that fits on a leftover sheet but is awkward to wrap.
+- Check provider licensing before caching or redistributing dimension data.
+
+## Suggested first sprint
+0.1, 0.3, 1.1, 1.2, 1.3 and 1.4. That gives a tested engine core with no UI, plus the physical wrap test (0.4) in parallel to settle the default allowances.
