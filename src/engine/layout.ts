@@ -1,3 +1,4 @@
+import { isEligible, paperWeight } from './paper'
 import { planSequential, type Unplaced } from './plan'
 import { enumerateSheetOptions, placeOptions } from './sheet'
 import type { Allowances, Gift, PlacedSheetOption, Roll } from './types'
@@ -29,6 +30,8 @@ export interface Layout {
   sheetAreaMm2: number
   /** Full-width roll area consumed, mm². */
   consumedAreaMm2: number
+  /** Consumed area weighted by how costly each paper is to use. Lower is better. */
+  costMm2: number
 }
 
 /** Every distinct way to lay one gift's sheet on paper. */
@@ -40,8 +43,10 @@ export function placementsFor(
   const all = placeOptions(enumerateSheetOptions(gift.box, allowances), allowRotation)
   const out: PlacedSheetOption[] = []
   for (const p of all) {
-    if (!out.some((q) => Math.abs(q.widthMm - p.widthMm) < EPS && Math.abs(q.lengthMm - p.lengthMm) < EPS))
-      out.push(p)
+    const i = out.findIndex((q) => Math.abs(q.widthMm - p.widthMm) < EPS && Math.abs(q.lengthMm - p.lengthMm) < EPS)
+    if (i < 0) out.push(p)
+    // Same size reachable without rotating: keep that one, so directional paper can still use it.
+    else if (out[i]!.rotated && !p.rotated) out[i] = p
   }
   return out
 }
@@ -49,11 +54,13 @@ export function placementsFor(
 export function summarize(rolls: RollLayout[], unplaced: Unplaced[]): Layout {
   let sheet = 0
   let consumed = 0
+  let cost = 0
   for (const r of rolls) {
     consumed += r.roll.widthMm * r.usedLengthMm
+    cost += r.roll.widthMm * r.usedLengthMm * paperWeight(r.roll)
     for (const p of r.placements) sheet += p.placed.widthMm * p.placed.lengthMm
   }
-  return { rolls, unplaced, sheetAreaMm2: sheet, consumedAreaMm2: consumed }
+  return { rolls, unplaced, sheetAreaMm2: sheet, consumedAreaMm2: consumed, costMm2: cost }
 }
 
 /** The sequential-cut baseline expressed as a layout: one full-width shelf per sheet. */
@@ -111,6 +118,8 @@ export function validateLayout(
       )
       if (!valid) errors.push(`${label}: sheet ${w.toFixed(1)}×${h.toFixed(1)} mm is not a valid wrap for this box`)
       if (p.rollId !== roll.id) errors.push(`${label}: roll id mismatch`)
+      if (!isEligible(gift, roll)) errors.push(`${label}: this gift is restricted from that paper`)
+      if (roll.directional && p.placed.rotated) errors.push(`${label}: rotated on directional paper`)
 
       if (p.xMm < -EPS || p.yMm < -EPS || p.xMm + w > roll.widthMm + EPS || p.yMm + h > roll.lengthMm + EPS)
         errors.push(`${label}: extends beyond the roll`)

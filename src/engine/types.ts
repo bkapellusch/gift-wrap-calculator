@@ -9,6 +9,8 @@ export interface Gift {
   name: string
   box: Box
   quantity: number
+  /** Restrict this gift to these paper ids. Empty or missing means any paper. */
+  allowedPaperIds?: string[]
 }
 
 /**
@@ -50,10 +52,20 @@ export interface PlacedSheetOption {
   rotated: boolean
 }
 
-/** A roll of wrapping paper. Lengths in millimetres. */
+/**
+ * A piece of wrapping paper in stock: a roll, or a leftover rectangular sheet
+ * (kind 'sheet'). Lengths in millimetres. For a sheet, "width" is the edge cuts
+ * are laid across and "length" the edge they are laid along.
+ */
 export interface Roll {
   id: string
   name: string
   widthMm: number
   lengthMm: number
+  kind?: 'roll' | 'sheet'
+  pattern?: string
+  /** Directional pattern: sheets may not be rotated on this paper. */
+  directional?: boolean
+  /** Marks a hypothetical roll used to estimate what to buy; names the real roll it copies. */
+  virtualOf?: string
 }
