@@ -41,8 +41,8 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [x] **3.7** Multi-roll optimization (done); buying is a suggestion of how much more of an existing roll to buy (M)
 
 ## Phase 4: Product lookup
-- **4.1** Spike: verify Brickset API access, licensing, quotas and whether packaging dimensions exist. Do the same for BrickLink and UPCitemdb (M). This blocks the rest of this phase.
-- **4.2** Provider abstraction interface, so the engine is independent of providers (S)
+- [x] **4.1** Spike (desk research, see [docs/provider-research.md](docs/provider-research.md)): Brickset has retail-box dimensions, UPCitemdb has unstructured strings, BrickLink and Rebrickable not assessed. Still to verify with a real key: Brickset units, UPCitemdb terms (M)
+- **4.2** Provider abstraction interface, so the engine is independent of providers. Research says lookups need a small server-side proxy (hidden key, undocumented CORS, per-IP limits) (S)
 - **4.3** LEGO set number lookup (M)
 - **4.4** UPC-A/EAN-13 entry, with check-digit validation (S)
 - **4.5** UPCitemdb general lookup (M)
@@ -66,11 +66,11 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - **6.5** Non-rectangular items (cylinders and similar), if there is demand (L)
 
 ## Cross-cutting and open questions
-- Decide whether the API is needed for the MVP. The optimizer could run client-side, with the backend added only for lookups and sync.
+- Decide whether the API is needed. Phase 1-3 run client-side; research says Phase 4 lookups need a small server-side proxy.
 - Decide whether a user's inventory and cache are single-user and local, or whether accounts are needed.
 - Define the default seam overlap and margin values, based on the Phase 0 physical test.
 - Decide how to handle a gift that fits on a leftover sheet but is awkward to wrap.
-- Check provider licensing before caching or redistributing dimension data.
+- Check provider licensing before caching or redistributing dimension data. Brickset and UPCitemdb caching terms are not stated in the docs read (UPCitemdb terms unread).
 
 ## Suggested first sprint
 0.1, 0.3, 1.1, 1.2, 1.3 and 1.4. That gives a tested engine core with no UI, plus the physical wrap test (0.4) in parallel to settle the default allowances.
