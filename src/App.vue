@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { baselineLayout, validateLayout, type Layout } from './engine/layout'
+import CuttingDiagram from './CuttingDiagram.vue'
 import { optimize } from './engine/optimizer'
 import type { UnplacedReason } from './engine/plan'
 import { DEFAULT_ALLOWANCES, type Gift, type Roll } from './engine/types'
@@ -193,6 +194,8 @@ const addRoll = () => rolls.push({ name: `Roll ${rolls.length + 1}`, width: null
         · utilization <b>{{ utilization(layout).toFixed(0) }}%</b>
         (one-at-a-time {{ utilization(baseline).toFixed(0) }}%)
       </p>
+      <h2>Cutting diagram</h2>
+      <CuttingDiagram :layout="layout" :gifts="giftList" :unit="unit" />
     </template>
   </main>
 </template>
