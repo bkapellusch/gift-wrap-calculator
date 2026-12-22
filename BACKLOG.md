@@ -23,13 +23,13 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 
 ## Phase 2: Multi-gift optimizer and diagrams
 - [x] **2.1** Sequential-cut baseline, which is also the comparison benchmark (M)
-- **2.2** Deterministic heuristic: shelf/guillotine strip packing across the whole gift list, choosing orientation per gift (L)
-- **2.3** Layout validator: no overlaps, everything within paper bounds, every gift placed. Used in tests and at runtime (M)
-- **2.4** Objective ordering: wrap all gifts, then minimize roll length, then waste and cut complexity (M)
-- **2.5** Report: paper used, rolls needed, utilization, waste, and unfittable gifts listed explicitly (M)
+- [x] **2.2** Deterministic heuristic: shelf/guillotine strip packing across the whole gift list, choosing orientation per gift (L)
+- [x] **2.3** Layout validator: no overlaps, everything within paper bounds, every gift placed. Used in tests and at runtime (M)
+- [x] **2.4** Objective ordering: wrap all gifts, then minimize roll length, then waste and cut complexity (M)
+- [ ] (partial: consumed paper, utilization and unplaced gifts shown; waste vs remnant split and rolls-needed still open) **2.5** Report: paper used, rolls needed, utilization, waste, and unfittable gifts listed explicitly (M)
 - **2.6** SVG cutting diagram: scaled, labeled and dimensioned, with placement instructions for each box (L)
-- **2.7** Property/fuzz tests of the optimizer against the validator and the baseline (M)
-- **2.8** Guillotine/straight-cut preference as a secondary objective (M)
+- [x] **2.7** Property/fuzz tests of the optimizer against the validator and the baseline (M)
+- [ ] (partial: shelf layouts are always straight-cut, but cut count is not an objective) **2.8** Guillotine/straight-cut preference as a secondary objective (M)
 
 ## Phase 3: Inventory and persistence
 - **3.1** SQLite schema and data access for rolls, leftovers and gifts (M)
