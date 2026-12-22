@@ -5,16 +5,16 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 ## Phase 0: Foundations
 | # | Item | Size |
 |---|------|------|
-| 0.1 | Decide the stack and repo layout: Vue 3 + TS frontend, ASP.NET Core API, and a standalone engine library that has no UI or provider dependencies | S |
+| 0.1 | ~~DONE~~ Decided: Vue 3 app (not desktop), with the engine as a standalone TypeScript module in `src/engine`. Backend deferred until product lookup needs one; the engine has no UI or provider dependencies | S |
 | 0.2 | Set up CI with build, lint and unit tests, and keep secrets out of source control (user-secrets or env vars, `.gitignore`) | S |
-| 0.3 | Define the domain model: Box, Gift, Roll, Leftover Sheet, Sheet Requirement, Layout and Placement. Store all values in one internal unit | M |
+| 0.3 | PARTIAL (Box, Gift, Allowances, SheetOption done). Define the domain model: Box, Gift, Roll, Leftover Sheet, Sheet Requirement, Layout and Placement. Store all values in one internal unit | M |
 | 0.4 | Spike: physically wrap 3-5 representative boxes to validate the seam and end-fold formula (C/2 per end plus margin) | M |
 
 ## Phase 1: Manual entry and sheet calculation (MVP)
-- **1.1** Unit handling: inches and cm, with conversion and display rounding (S)
-- **1.2** Sheet-size calculator: `2(B+C)+seam` by `A+2×end`, with configurable seam and end allowances (M)
-- **1.3** Enumerate distinct axis permutations (A/B/C) and sheet rotations. Dedupe symmetric boxes (M)
-- **1.4** Unit tests with known box sizes, permutations, quantities and conversions (M)
+- [x] **1.1** Unit handling: inches and cm, with conversion and display rounding (S)
+- [x] **1.2** Sheet-size calculator: `2(B+C)+seam` by `A+2×end`, with configurable seam and end allowances (M)
+- [x] **1.3** Enumerate distinct axis permutations (A/B/C) and sheet rotations. Dedupe symmetric boxes (M)
+- [x] **1.4** Unit tests with known box sizes, permutations, quantities and conversions (M)
 - **1.5** UI: gift list form with name, L×W×H, quantity, unit toggle and validation (M)
 - **1.6** UI: roll entry with width and available length (S)
 - **1.7** Results summary: paper required and per-gift sheet size (S)

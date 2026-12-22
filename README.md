@@ -57,8 +57,8 @@ Start with a deterministic heuristic and consider an exact or bounded solver suc
 The stack is a suggestion, not a finalized requirement.
 
 - Vue 3 and TypeScript: responsive, mobile-friendly UI/PWA.
-- ASP.NET Core / C#: calculation, optimization and product lookup services.
-- SQLite: local inventory and product dimension cache.
+- TypeScript calculation and optimization engine in `src/engine`, running in the browser. A backend (e.g. ASP.NET Core) is optional and only needed if product lookup requires server-side API keys.
+- Local inventory and product dimension cache (SQLite via WASM or IndexedDB; to be decided in Phase 3).
 - ZXing: barcode decoding.
 - SVG: scaled cutting diagrams.
 - Google OR-Tools: optional optimization solver.
