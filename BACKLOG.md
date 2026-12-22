@@ -32,13 +32,13 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [ ] (partial: shelf layouts are always straight-cut, but cut count is not an objective) **2.8** Guillotine/straight-cut preference as a secondary objective (M)
 
 ## Phase 3: Inventory and persistence
-- **3.1** SQLite schema and data access for rolls, leftovers and gifts (M)
-- **3.2** Roll CRUD: name, pattern, width and remaining length (M)
-- **3.3** Leftover sheet tracking, with the optimizer able to place gifts on leftovers first (L)
-- **3.4** Distinguish reusable remnants from discarded waste, with a configurable minimum usable size (S)
-- **3.5** Per-gift paper restriction (S)
-- **3.6** "Confirm actual cuts" flow that updates inventory and creates new leftovers (M)
-- **3.7** Multi-roll optimization that minimizes new paper purchases (L)
+- [x] **3.1** Persistence for rolls, leftovers and gifts. Done as versioned JSON in browser localStorage, not SQLite (M)
+- [x] **3.2** Roll CRUD: name, pattern, width and remaining length (M)
+- [x] **3.3** Leftover sheet tracking, with the optimizer able to place gifts on leftovers first (L)
+- [x] **3.4** Distinguish reusable remnants from discarded waste, with a configurable minimum usable size (S)
+- [x] **3.5** Per-gift paper restriction (S)
+- [x] **3.6** "Confirm actual cuts" flow that updates inventory and creates new leftovers (M)
+- [x] **3.7** Multi-roll optimization (done); buying is a suggestion of how much more of an existing roll to buy (M)
 
 ## Phase 4: Product lookup
 - **4.1** Spike: verify Brickset API access, licensing, quotas and whether packaging dimensions exist. Do the same for BrickLink and UPCitemdb (M). This blocks the rest of this phase.

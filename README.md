@@ -58,7 +58,7 @@ The stack is a suggestion, not a finalized requirement.
 
 - Vue 3 and TypeScript: responsive, mobile-friendly UI/PWA.
 - TypeScript calculation and optimization engine in `src/engine`, running in the browser. A backend (e.g. ASP.NET Core) is optional and only needed if product lookup requires server-side API keys.
-- Local inventory and product dimension cache (SQLite via WASM or IndexedDB; to be decided in Phase 3).
+- Inventory and settings are saved as versioned JSON in browser localStorage. The product dimension cache (Phase 4) may need IndexedDB or a backend.
 - ZXing: barcode decoding.
 - SVG: scaled cutting diagrams.
 - Google OR-Tools: optional optimization solver.
