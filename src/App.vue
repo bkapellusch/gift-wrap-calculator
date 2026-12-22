@@ -1,8 +1,192 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { planSequential, type UnplacedReason } from './engine/plan'
+import { DEFAULT_ALLOWANCES, type Gift, type Roll } from './engine/types'
+import { convert, fromMm, toMm, type Unit } from './engine/units'
+
+type GiftRow = { name: string; l: number | null; w: number | null; h: number | null; qty: number | null }
+type RollRow = { name: string; width: number | null; length: number | null }
+
+const unit = ref<Unit>('in')
+const allowRotation = ref(true)
+const seam = ref<number | null>(fromMm(DEFAULT_ALLOWANCES.seamOverlapMm, 'in'))
+const margin = ref<number | null>(fromMm(DEFAULT_ALLOWANCES.endMarginMm, 'in'))
+const gifts = reactive<GiftRow[]>([{ name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1 }])
+const rolls = reactive<RollRow[]>([{ name: 'Roll 1', width: 30, length: 300 }])
+
+// Keep what the user typed meaning the same physical size when the unit changes.
+watch(unit, (to, from) => {
+  const c = (v: number | null) => (v == null ? v : Math.round(convert(v, from, to) * 100) / 100)
+  for (const g of gifts) [g.l, g.w, g.h] = [c(g.l), c(g.w), c(g.h)]
+  for (const r of rolls) [r.width, r.length] = [c(r.width), c(r.length)]
+  ;[seam.value, margin.value] = [c(seam.value), c(margin.value)]
+})
+
+const pos = (v: number | null): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+
+const giftProblem = (g: GiftRow) =>
+  !pos(g.l) || !pos(g.w) || !pos(g.h)
+    ? 'needs length, width and height above zero'
+    : !(Number.isInteger(g.qty) && (g.qty as number) >= 1)
+      ? 'quantity must be a whole number, 1 or more'
+      : ''
+const rollProblem = (r: RollRow) =>
+  !pos(r.width) || !pos(r.length) ? 'needs width and length above zero' : ''
+
+const allowancesOk = computed(() => (seam.value ?? -1) >= 0 && (margin.value ?? -1) >= 0)
+
+const valid = computed(() => {
+  const g: { gift: Gift; row: number }[] = []
+  gifts.forEach((r, row) => {
+    if (!giftProblem(r))
+      g.push({
+        row,
+        gift: {
+          name: r.name.trim() || `Gift ${row + 1}`,
+          quantity: r.qty as number,
+          box: { lengthMm: toMm(r.l!, unit.value), widthMm: toMm(r.w!, unit.value), heightMm: toMm(r.h!, unit.value) },
+        },
+      })
+  })
+  const rl: Roll[] = []
+  rolls.forEach((r, i) => {
+    if (!rollProblem(r))
+      rl.push({ id: String(i), name: r.name.trim() || `Roll ${i + 1}`, widthMm: toMm(r.width!, unit.value), lengthMm: toMm(r.length!, unit.value) })
+  })
+  return { g, rl }
+})
+
+const plan = computed(() =>
+  allowancesOk.value
+    ? planSequential(
+        valid.value.g.map((x) => x.gift),
+        valid.value.rl,
+        { seamOverlapMm: toMm(seam.value!, unit.value), endMarginMm: toMm(margin.value!, unit.value) },
+        allowRotation.value,
+      )
+    : null,
+)
+
+const d = (mm: number) => fromMm(mm, unit.value).toFixed(2)
+const area = (mm2: number) => (mm2 / toMm(1, unit.value) ** 2).toFixed(1)
+const reasonText: Record<UnplacedReason, string> = {
+  'no-roll-wide-enough': 'does not fit the width of any roll',
+  'out-of-paper': 'not enough roll length left',
+}
+
+const lines = computed(() => {
+  if (!plan.value) return []
+  return valid.value.g.map(({ gift, row }, gi) => {
+    const mine = plan.value!.assignments.filter((a) => a.giftIndex === gi)
+    const first = mine[0]
+    const bad = plan.value!.unplaced.filter((u) => u.giftIndex === gi)
+    return { row, gift, placed: mine.length, first, bad }
+  })
+})
+const rollLines = computed(() =>
+  valid.value.rl.map((r) => ({ r, used: plan.value?.usedLengthMm[r.id] ?? 0 })),
+)
+const utilization = computed(() =>
+  plan.value && plan.value.consumedAreaMm2 > 0 ? (100 * plan.value.sheetAreaMm2) / plan.value.consumedAreaMm2 : 0,
+)
+const rollName = (id: string) => valid.value.rl.find((r) => r.id === id)?.name ?? ''
+
+const addGift = () => gifts.push({ name: `Gift ${gifts.length + 1}`, l: null, w: null, h: null, qty: 1 })
+const addRoll = () => rolls.push({ name: `Roll ${rolls.length + 1}`, width: null, length: null })
+</script>
 
 <template>
   <main>
     <h1>Gift Wrap Calculator</h1>
-    <p>Engine under construction. The UI comes in Phase 1 (items 1.5 onward).</p>
+
+    <section class="bar">
+      <label>Units
+        <select v-model="unit"><option value="in">inches</option><option value="cm">centimeters</option></select>
+      </label>
+      <label>Seam overlap <input v-model.number="seam" type="number" min="0" step="any" /> {{ unit }}</label>
+      <label>End margin <input v-model.number="margin" type="number" min="0" step="any" /> {{ unit }}</label>
+      <label><input v-model="allowRotation" type="checkbox" /> Allow sheet rotation</label>
+    </section>
+    <p v-if="!allowancesOk" class="err">Seam overlap and end margin must be zero or more.</p>
+    <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test.</p>
+
+    <h2>Gifts</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th>Qty</th><th></th></tr></thead>
+      <tbody>
+        <template v-for="(g, i) in gifts" :key="i">
+          <tr>
+            <td><input v-model="g.name" /></td>
+            <td><input v-model.number="g.l" type="number" min="0" step="any" /></td>
+            <td><input v-model.number="g.w" type="number" min="0" step="any" /></td>
+            <td><input v-model.number="g.h" type="number" min="0" step="any" /></td>
+            <td><input v-model.number="g.qty" type="number" min="1" step="1" /></td>
+            <td><button :disabled="gifts.length === 1" @click="gifts.splice(i, 1)">Remove</button></td>
+          </tr>
+          <tr v-if="giftProblem(g)"><td colspan="6" class="err">Row {{ i + 1 }} is ignored: {{ giftProblem(g) }}.</td></tr>
+        </template>
+      </tbody>
+    </table>
+    <button @click="addGift">Add gift</button>
+
+    <h2>Paper rolls</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Width</th><th>Length</th><th></th></tr></thead>
+      <tbody>
+        <template v-for="(r, i) in rolls" :key="i">
+          <tr>
+            <td><input v-model="r.name" /></td>
+            <td><input v-model.number="r.width" type="number" min="0" step="any" /></td>
+            <td><input v-model.number="r.length" type="number" min="0" step="any" /></td>
+            <td><button @click="rolls.splice(i, 1)">Remove</button></td>
+          </tr>
+          <tr v-if="rollProblem(r)"><td colspan="4" class="err">Roll {{ i + 1 }} is ignored: {{ rollProblem(r) }}.</td></tr>
+        </template>
+      </tbody>
+    </table>
+    <button @click="addRoll">Add roll</button>
+
+    <h2>Results</h2>
+    <p class="hint">Sequential baseline: gifts are cut one at a time, each taking the full roll width. The Phase 2 optimizer will improve on this.</p>
+    <p v-if="!valid.rl.length" class="err">Add at least one valid roll to see a plan.</p>
+    <p v-else-if="!valid.g.length" class="err">Add at least one valid gift to see a plan.</p>
+    <template v-else-if="plan">
+      <table>
+        <thead><tr><th>Gift</th><th>Qty</th><th>Sheet (across × along roll)</th><th>Roll</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr v-for="l in lines" :key="l.row">
+            <td>{{ l.gift.name }}</td>
+            <td>{{ l.gift.quantity }}</td>
+            <td>{{ l.first ? `${d(l.first.placed.widthMm)} × ${d(l.first.placed.lengthMm)} ${unit}${l.first.placed.rotated ? ' (rotated)' : ''}` : '—' }}</td>
+            <td>{{ l.first ? rollName(l.first.rollId) : '—' }}</td>
+            <td>
+              <span v-if="!l.bad.length" class="ok">All {{ l.placed }} placed</span>
+              <span v-for="u in l.bad" :key="u.reason" class="err">{{ u.count }} not placed: {{ reasonText[u.reason] }}. </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Roll</th><th>Length used</th><th>Of</th></tr></thead>
+        <tbody>
+          <tr v-for="x in rollLines" :key="x.r.id">
+            <td>{{ x.r.name }}</td><td>{{ d(x.used) }} {{ unit }}</td><td>{{ d(x.r.lengthMm) }} {{ unit }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Paper covered by sheets: <b>{{ area(plan.sheetAreaMm2) }}</b> {{ unit }}² · consumed from rolls: <b>{{ area(plan.consumedAreaMm2) }}</b> {{ unit }}² · utilization: <b>{{ utilization.toFixed(0) }}%</b></p>
+    </template>
   </main>
 </template>
+
+<style>
+body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; color: #222; }
+main { max-width: 860px; margin: 0 auto; padding: 1rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
+th, td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid #ddd; }
+input[type='number'] { width: 5rem; }
+.err { color: #b00020; }
+.ok { color: #1b7a3a; }
+.hint { color: #666; font-size: 0.9rem; }
+</style>
