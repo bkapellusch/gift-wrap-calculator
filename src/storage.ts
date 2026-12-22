@@ -1,0 +1,79 @@
+import { defaultState, uid, type AppState, type GiftRow, type PaperRow } from './model'
+
+export const STORAGE_KEY = 'gift-wrap-calculator:state'
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback)
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Turn stored text back into state. Anything malformed is repaired or dropped
+ * rather than trusted, and null comes back when the text is not usable at all,
+ * so the caller falls back to defaults instead of crashing on a bad save.
+ */
+export function parseState(text: string | null): AppState | null {
+  if (!text) return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (!isObj(raw) || raw.version !== 1) return null
+  const d = defaultState()
+
+  const papers: PaperRow[] = (Array.isArray(raw.papers) ? raw.papers : []).filter(isObj).map((p) => ({
+    id: str(p.id) || uid(),
+    name: str(p.name),
+    kind: p.kind === 'sheet' ? 'sheet' : 'roll',
+    pattern: str(p.pattern),
+    directional: p.directional === true,
+    width: num(p.width),
+    length: num(p.length),
+  }))
+  const ids = new Set(papers.map((p) => p.id))
+  if (ids.size !== papers.length) return null // duplicate ids would corrupt references
+
+  const gifts: GiftRow[] = (Array.isArray(raw.gifts) ? raw.gifts : []).filter(isObj).map((g) => ({
+    id: str(g.id) || uid(),
+    name: str(g.name),
+    l: num(g.l),
+    w: num(g.w),
+    h: num(g.h),
+    qty: num(g.qty),
+    allowed: (Array.isArray(g.allowed) ? g.allowed : []).filter((x): x is string => typeof x === 'string' && ids.has(x)),
+  }))
+
+  return {
+    version: 1,
+    unit: raw.unit === 'cm' ? 'cm' : 'in',
+    allowRotation: raw.allowRotation !== false,
+    seam: 'seam' in raw ? num(raw.seam) : d.seam,
+    margin: 'margin' in raw ? num(raw.margin) : d.margin,
+    minUsable: 'minUsable' in raw ? num(raw.minUsable) : d.minUsable,
+    gifts,
+    papers,
+  }
+}
+
+export const serializeState = (s: AppState): string => JSON.stringify(s)
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>
+
+export function loadState(store: Store | undefined = globalThis.localStorage): AppState {
+  try {
+    return parseState(store?.getItem(STORAGE_KEY) ?? null) ?? defaultState()
+  } catch {
+    return defaultState() // storage blocked (private mode, policy)
+  }
+}
+
+/** Returns false if the browser refused the write (quota, private mode). */
+export function saveState(s: AppState, store: Store | undefined = globalThis.localStorage): boolean {
+  try {
+    store?.setItem(STORAGE_KEY, serializeState(s))
+    return !!store
+  } catch {
+    return false
+  }
+}
