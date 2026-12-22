@@ -49,3 +49,11 @@ export interface PlacedSheetOption {
   /** True when the "around" dimension runs along the roll rather than across it. */
   rotated: boolean
 }
+
+/** A roll of wrapping paper. Lengths in millimetres. */
+export interface Roll {
+  id: string
+  name: string
+  widthMm: number
+  lengthMm: number
+}
