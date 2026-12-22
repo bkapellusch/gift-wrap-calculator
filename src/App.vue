@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { planSequential, type UnplacedReason } from './engine/plan'
+import { baselineLayout, validateLayout, type Layout } from './engine/layout'
+import { optimize } from './engine/optimizer'
+import type { UnplacedReason } from './engine/plan'
 import { DEFAULT_ALLOWANCES, type Gift, type Roll } from './engine/types'
 import { convert, fromMm, toMm, type Unit } from './engine/units'
 
@@ -56,15 +58,21 @@ const valid = computed(() => {
   return { g, rl }
 })
 
-const plan = computed(() =>
-  allowancesOk.value
-    ? planSequential(
-        valid.value.g.map((x) => x.gift),
-        valid.value.rl,
-        { seamOverlapMm: toMm(seam.value!, unit.value), endMarginMm: toMm(margin.value!, unit.value) },
-        allowRotation.value,
-      )
-    : null,
+const allowances = computed(() => ({
+  seamOverlapMm: toMm(seam.value ?? 0, unit.value),
+  endMarginMm: toMm(margin.value ?? 0, unit.value),
+}))
+const giftList = computed(() => valid.value.g.map((x) => x.gift))
+
+const layout = computed(() =>
+  allowancesOk.value ? optimize(giftList.value, valid.value.rl, allowances.value, allowRotation.value) : null,
+)
+const baseline = computed(() =>
+  allowancesOk.value ? baselineLayout(giftList.value, valid.value.rl, allowances.value, allowRotation.value) : null,
+)
+// Safety net: the optimizer is checked every time. A failure here is a bug, not user error.
+const layoutErrors = computed(() =>
+  layout.value ? validateLayout(layout.value, giftList.value, allowances.value, allowRotation.value) : [],
 )
 
 const d = (mm: number) => fromMm(mm, unit.value).toFixed(2)
@@ -75,21 +83,22 @@ const reasonText: Record<UnplacedReason, string> = {
 }
 
 const lines = computed(() => {
-  if (!plan.value) return []
-  return valid.value.g.map(({ gift, row }, gi) => {
-    const mine = plan.value!.assignments.filter((a) => a.giftIndex === gi)
-    const first = mine[0]
-    const bad = plan.value!.unplaced.filter((u) => u.giftIndex === gi)
-    return { row, gift, placed: mine.length, first, bad }
+  const l = layout.value
+  if (!l) return []
+  return valid.value.g.map(({ gift }, gi) => {
+    const mine = l.rolls.flatMap((r) => r.placements.filter((p) => p.giftIndex === gi).map((p) => ({ p, roll: r.roll })))
+    const sheets = [...new Set(mine.map(({ p }) => `${d(p.placed.widthMm)} × ${d(p.placed.lengthMm)}${p.placed.rotated ? ' (rotated)' : ''}`))]
+    const rollNames = [...new Set(mine.map(({ roll }) => roll.name))]
+    return { gift, placed: mine.length, sheets, rollNames, bad: l.unplaced.filter((u) => u.giftIndex === gi) }
   })
 })
-const rollLines = computed(() =>
-  valid.value.rl.map((r) => ({ r, used: plan.value?.usedLengthMm[r.id] ?? 0 })),
-)
-const utilization = computed(() =>
-  plan.value && plan.value.consumedAreaMm2 > 0 ? (100 * plan.value.sheetAreaMm2) / plan.value.consumedAreaMm2 : 0,
-)
-const rollName = (id: string) => valid.value.rl.find((r) => r.id === id)?.name ?? ''
+const utilization = (l: Layout | null) =>
+  l && l.consumedAreaMm2 > 0 ? (100 * l.sheetAreaMm2) / l.consumedAreaMm2 : 0
+const savedPct = computed(() => {
+  const b = baseline.value
+  const l = layout.value
+  return b && l && b.consumedAreaMm2 > 0 ? (100 * (b.consumedAreaMm2 - l.consumedAreaMm2)) / b.consumedAreaMm2 : 0
+})
 
 const addGift = () => gifts.push({ name: `Gift ${gifts.length + 1}`, l: null, w: null, h: null, qty: 1 })
 const addRoll = () => rolls.push({ name: `Roll ${rolls.length + 1}`, width: null, length: null })
@@ -147,34 +156,43 @@ const addRoll = () => rolls.push({ name: `Roll ${rolls.length + 1}`, width: null
     <button @click="addRoll">Add roll</button>
 
     <h2>Results</h2>
-    <p class="hint">Sequential baseline: gifts are cut one at a time, each taking the full roll width. The Phase 2 optimizer will improve on this.</p>
+    <p class="hint">Heuristic layout across all gifts and rolls using straight cuts (strips across the roll, then along each strip). It is never worse than cutting gifts one at a time, but it is not proven optimal.</p>
     <p v-if="!valid.rl.length" class="err">Add at least one valid roll to see a plan.</p>
     <p v-else-if="!valid.g.length" class="err">Add at least one valid gift to see a plan.</p>
-    <template v-else-if="plan">
+    <template v-else-if="layout && baseline">
+      <p v-if="layoutErrors.length" class="err">Internal error: the layout failed validation. {{ layoutErrors.join('; ') }}</p>
       <table>
-        <thead><tr><th>Gift</th><th>Qty</th><th>Sheet (across × along roll)</th><th>Roll</th><th>Status</th></tr></thead>
+        <thead><tr><th>Gift</th><th>Placed</th><th>Sheet(s), across × along roll ({{ unit }})</th><th>Roll</th><th>Status</th></tr></thead>
         <tbody>
-          <tr v-for="l in lines" :key="l.row">
+          <tr v-for="l in lines" :key="l.gift.name + l.gift.quantity">
             <td>{{ l.gift.name }}</td>
-            <td>{{ l.gift.quantity }}</td>
-            <td>{{ l.first ? `${d(l.first.placed.widthMm)} × ${d(l.first.placed.lengthMm)} ${unit}${l.first.placed.rotated ? ' (rotated)' : ''}` : '—' }}</td>
-            <td>{{ l.first ? rollName(l.first.rollId) : '—' }}</td>
+            <td>{{ l.placed }} of {{ l.gift.quantity }}</td>
+            <td>{{ l.sheets.join('; ') || '—' }}</td>
+            <td>{{ l.rollNames.join(', ') || '—' }}</td>
             <td>
-              <span v-if="!l.bad.length" class="ok">All {{ l.placed }} placed</span>
+              <span v-if="!l.bad.length" class="ok">All placed</span>
               <span v-for="u in l.bad" :key="u.reason" class="err">{{ u.count }} not placed: {{ reasonText[u.reason] }}. </span>
             </td>
           </tr>
         </tbody>
       </table>
       <table>
-        <thead><tr><th>Roll</th><th>Length used</th><th>Of</th></tr></thead>
+        <thead><tr><th>Roll</th><th>Length used (optimized)</th><th>Length used (one-at-a-time)</th><th>Roll length</th></tr></thead>
         <tbody>
-          <tr v-for="x in rollLines" :key="x.r.id">
-            <td>{{ x.r.name }}</td><td>{{ d(x.used) }} {{ unit }}</td><td>{{ d(x.r.lengthMm) }} {{ unit }}</td>
+          <tr v-for="(r, i) in layout.rolls" :key="r.roll.id">
+            <td>{{ r.roll.name }}</td>
+            <td>{{ d(r.usedLengthMm) }} {{ unit }}</td>
+            <td>{{ d(baseline.rolls[i]!.usedLengthMm) }} {{ unit }}</td>
+            <td>{{ d(r.roll.lengthMm) }} {{ unit }}</td>
           </tr>
         </tbody>
       </table>
-      <p>Paper covered by sheets: <b>{{ area(plan.sheetAreaMm2) }}</b> {{ unit }}² · consumed from rolls: <b>{{ area(plan.consumedAreaMm2) }}</b> {{ unit }}² · utilization: <b>{{ utilization.toFixed(0) }}%</b></p>
+      <p>
+        Paper consumed: <b>{{ area(layout.consumedAreaMm2) }}</b> {{ unit }}²
+        (one-at-a-time: {{ area(baseline.consumedAreaMm2) }}; saved <b>{{ savedPct.toFixed(0) }}%</b>)
+        · utilization <b>{{ utilization(layout).toFixed(0) }}%</b>
+        (one-at-a-time {{ utilization(baseline).toFixed(0) }}%)
+      </p>
     </template>
   </main>
 </template>
