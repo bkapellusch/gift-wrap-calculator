@@ -10,6 +10,10 @@ export interface GiftRow {
   qty: number | null
   /** Paper ids this gift may use. Empty means any paper. */
   allowed: string[]
+  /** Lookup key the dimensions came from or belong to, such as "lego:75192-1". Empty for hand-entered gifts. */
+  code: string
+  /** Where the dimensions came from and how far to trust them. Shown under the row. */
+  note: string
 }
 
 /** One piece of paper in stock as typed, in the display unit. */
@@ -47,7 +51,7 @@ export function defaultState(): AppState {
     seam: 1,
     margin: 0.5,
     minUsable: 6,
-    gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [] }],
+    gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
     papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', pattern: '', directional: false, width: 30, length: 300 }],
   }
 }

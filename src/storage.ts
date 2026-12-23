@@ -41,6 +41,8 @@ export function parseState(text: string | null): AppState | null {
     w: num(g.w),
     h: num(g.h),
     qty: num(g.qty),
+    code: str(g.code),
+    note: str(g.note),
     allowed: (Array.isArray(g.allowed) ? g.allowed : []).filter((x): x is string => typeof x === 'string' && ids.has(x)),
   }))
 
