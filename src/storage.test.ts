@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultState } from './model'
+import { defaultState, emptyWeigh } from './model'
 import { loadState, parseState, saveState, serializeState, STORAGE_KEY } from './storage'
 
 const memory = () => {
@@ -11,7 +11,7 @@ describe('storage', () => {
   it('round-trips state', () => {
     const s = defaultState()
     s.gifts[0]!.allowed = [s.papers[0]!.id]
-    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', pattern: 'stars', directional: true, width: 10, length: 12 })
+    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', pattern: 'stars', directional: true, width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
     expect(parseState(serializeState(s))).toEqual(s)
   })
 
@@ -36,9 +36,26 @@ describe('storage', () => {
     expect(s.unit).toBe('in')
     expect(s.seam).toBeNull()
     expect(s.papers).toEqual([
-      { id: 'a', name: '', kind: 'roll', pattern: '', directional: false, width: null, length: 100 },
+      { id: 'a', name: '', kind: 'roll', pattern: '', directional: false, width: null, length: 100, weigh: emptyWeigh() },
     ])
     expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, allowed: ['a'] })
+  })
+
+  it('keeps valid weighing notes and drops invalid ones', () => {
+    const s = parseState(
+      JSON.stringify({
+        version: 1,
+        gifts: [],
+        papers: [
+          { id: 'a', kind: 'roll', weigh: { sampleWidthMm: 200, sampleLengthMm: -3, sampleGrams: '4.8', coreGrams: 0 } },
+          { id: 'b', kind: 'roll', weigh: 'junk' },
+          { id: 'c', kind: 'roll' },
+        ],
+      }),
+    )!
+    expect(s.papers[0]!.weigh).toEqual({ sampleWidthMm: 200, sampleLengthMm: null, sampleGrams: null, coreGrams: 0 })
+    expect(s.papers[1]!.weigh).toEqual(emptyWeigh())
+    expect(s.papers[2]!.weigh).toEqual(emptyWeigh())
   })
 
   it('rejects duplicate paper ids', () => {

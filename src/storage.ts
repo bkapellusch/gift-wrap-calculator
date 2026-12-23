@@ -1,10 +1,26 @@
-import { defaultState, uid, type AppState, type GiftRow, type PaperRow } from './model'
+import { defaultState, emptyWeigh, uid, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
 
 export const STORAGE_KEY = 'gift-wrap-calculator:state'
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback)
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const positive = (v: unknown): number | null => {
+  const n = num(v)
+  return n !== null && n > 0 ? n : null
+}
+
+function weighNotes(v: unknown): WeighNotes {
+  if (!isObj(v)) return emptyWeigh()
+  const core = num(v.coreGrams)
+  return {
+    sampleWidthMm: positive(v.sampleWidthMm),
+    sampleLengthMm: positive(v.sampleLengthMm),
+    sampleGrams: positive(v.sampleGrams),
+    coreGrams: core !== null && core >= 0 ? core : null,
+  }
+}
 
 /**
  * Turn stored text back into state. Anything malformed is repaired or dropped
@@ -30,6 +46,7 @@ export function parseState(text: string | null): AppState | null {
     directional: p.directional === true,
     width: num(p.width),
     length: num(p.length),
+    weigh: weighNotes(p.weigh),
   }))
   const ids = new Set(papers.map((p) => p.id))
   if (ids.size !== papers.length) return null // duplicate ids would corrupt references

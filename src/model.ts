@@ -16,6 +16,19 @@ export interface GiftRow {
   note: string
 }
 
+/**
+ * What is remembered between weighings of a roll, so next time only the roll
+ * itself needs weighing. Millimetres and grams, whatever the display unit.
+ */
+export interface WeighNotes {
+  sampleWidthMm: number | null
+  sampleLengthMm: number | null
+  sampleGrams: number | null
+  coreGrams: number | null
+}
+
+export const emptyWeigh = (): WeighNotes => ({ sampleWidthMm: null, sampleLengthMm: null, sampleGrams: null, coreGrams: null })
+
 /** One piece of paper in stock as typed, in the display unit. */
 export interface PaperRow {
   id: string
@@ -25,6 +38,7 @@ export interface PaperRow {
   directional: boolean
   width: number | null
   length: number | null
+  weigh: WeighNotes
 }
 
 export interface AppState {
@@ -52,6 +66,6 @@ export function defaultState(): AppState {
     margin: 0.5,
     minUsable: 6,
     gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
-    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', pattern: '', directional: false, width: 30, length: 300 }],
+    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', pattern: '', directional: false, width: 30, length: 300, weigh: emptyWeigh() }],
   }
 }
