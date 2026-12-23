@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { shelvesOf } from './engine/cuts'
 import type { Layout, Placement } from './engine/layout'
 import type { Gift } from './engine/types'
-import { fromMm, type Unit } from './engine/units'
+import { fromMm, toMm, type Unit } from './engine/units'
 
 const props = defineProps<{ layout: Layout; gifts: Gift[]; unit: Unit }>()
 
@@ -30,6 +30,17 @@ const label = (p: Placement) => {
 const fit = (text: string, w: number, h: number, base: number) =>
   Math.max(0, Math.min(base, w / (text.length * 0.58), h / 2.4))
 
+/**
+ * A path of grid lines every `stepMm` across a W × H area offset by (x0, y0),
+ * not counting the edges. One path keeps a long roll cheap to draw.
+ */
+function gridPath(x0: number, y0: number, W: number, H: number, stepMm: number): string {
+  const parts: string[] = []
+  for (let x = stepMm; x < W - 1e-6; x += stepMm) parts.push(`M${x0 + x} ${y0}V${y0 + H}`)
+  for (let y = stepMm; y < H - 1e-6; y += stepMm) parts.push(`M${x0} ${y0 + y}H${x0 + W}`)
+  return parts.join('')
+}
+
 const rolls = computed(() =>
   props.layout.rolls
     .filter((rl) => rl.placements.length > 0)
@@ -42,7 +53,8 @@ const rolls = computed(() =>
       const ml = base * 6
       const mt = base * 4
       const view = { x: 0, y: 0, w: ml + W + base * 2, h: mt + H + (tail > 0 ? tail : 0) + base * 4 }
-      return { rl, W, H, base, remaining, tail, ml, mt, view, shelves: shelvesOf(rl) }
+      const grid = gridPath(ml, mt, W, H, toMm(1, props.unit))
+      return { rl, W, H, base, remaining, tail, ml, mt, view, grid, shelves: shelvesOf(rl) }
     }),
 )
 
@@ -94,11 +106,17 @@ const steps = (r: (typeof rolls.value)[number]) =>
         </text>
       </g>
       <!-- sheets -->
+      <rect
+        v-for="p in r.rl.placements" :key="`r${p.giftIndex}:${p.unit}`"
+        :x="r.ml + p.xMm" :y="r.mt + p.yMm" :width="p.placed.widthMm" :height="p.placed.lengthMm"
+        :fill="color(p.giftIndex)" stroke="#333" :stroke-width="r.base / 14"
+      />
+      <!-- faint grid every whole unit, over the sheets but under their labels -->
+      <path
+        class="grid" :d="r.grid" fill="none" stroke="#000" stroke-opacity="0.18"
+        :stroke-width="r.base / 30" :stroke-dasharray="`${r.base / 6} ${r.base / 6}`" aria-hidden="true"
+      />
       <g v-for="p in r.rl.placements" :key="`${p.giftIndex}:${p.unit}`">
-        <rect
-          :x="r.ml + p.xMm" :y="r.mt + p.yMm" :width="p.placed.widthMm" :height="p.placed.lengthMm"
-          :fill="color(p.giftIndex)" stroke="#333" :stroke-width="r.base / 14"
-        />
         <text
           :x="r.ml + p.xMm + p.placed.widthMm / 2" :y="r.mt + p.yMm + p.placed.lengthMm / 2 - r.base * 0.4"
           text-anchor="middle" dominant-baseline="middle"
@@ -134,7 +152,7 @@ const steps = (r: (typeof rolls.value)[number]) =>
         stroke="#c0392b" :stroke-width="r.base / 12" :stroke-dasharray="`${r.base / 1.5} ${r.base / 3}`"
       />
     </svg>
-    <p class="legend">Dashed red lines are the straight cuts across the roll. ↻ marks a sheet turned so its long way runs across the roll.</p>
+    <p class="legend">Dashed red lines are the straight cuts across the roll. Faint dashed lines mark every {{ unit === 'in' ? 'inch' : 'centimeter' }}. ↻ marks a sheet turned so its long way runs across the roll.</p>
     <ol class="steps">
       <li v-for="(s, i) in steps(r)" :key="i">
         <b>{{ s.title }}.</b> {{ s.across }} {{ s.along }}

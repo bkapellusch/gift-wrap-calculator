@@ -43,6 +43,22 @@ describe('CuttingDiagram', () => {
     expect(html).not.toContain('Mug #')
   })
 
+  it('draws a faint dashed grid line every inch inside the used paper, not on its edges', async () => {
+    const html = await render() // 60 in wide, 17 in used
+    const d = html.match(/<path class="grid" d="([^"]*)"/)![1]!
+    expect(d.match(/V/g)).toHaveLength(59) // vertical lines at 1..59 in
+    expect(d.match(/H/g)).toHaveLength(16) // horizontal lines at 1..16 in
+    expect(html).toMatch(/class="grid"[^>]*stroke-dasharray/)
+    expect(html).toContain('Faint dashed lines mark every inch')
+  })
+
+  it('spaces the grid by centimeter when working in centimeters', async () => {
+    const html = await renderToString(createSSRApp(CuttingDiagram, { layout: optimize(gifts, [roll], allow), gifts, unit: 'cm' }))
+    const d = html.match(/<path class="grid" d="([^"]*)"/)![1]!
+    expect(d.match(/V/g)).toHaveLength(Math.ceil(toMm(60, 'in') / 10) - 1)
+    expect(html).toContain('every centimeter')
+  })
+
   it('skips rolls that have no sheets', async () => {
     const html = await render(gifts, [roll, { ...roll, id: 'spare', name: 'Spare' }])
     expect(html).not.toContain('Cutting diagram for Spare')
