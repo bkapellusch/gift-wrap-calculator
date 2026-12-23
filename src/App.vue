@@ -11,6 +11,11 @@ import Message from 'primevue/message'
 import MultiSelect from 'primevue/multiselect'
 import Password from 'primevue/password'
 import Select from 'primevue/select'
+import Tab from 'primevue/tab'
+import TabList from 'primevue/tablist'
+import TabPanel from 'primevue/tabpanel'
+import TabPanels from 'primevue/tabpanels'
+import Tabs from 'primevue/tabs'
 import Tag from 'primevue/tag'
 import { computed, reactive, ref, watch } from 'vue'
 import CuttingDiagram from './CuttingDiagram.vue'
@@ -36,6 +41,7 @@ watch(state, () => (saveOk.value = saveState(state)), { deep: true })
 
 const unit = computed(() => state.unit)
 const showSettings = ref(false)
+const tab = ref('gifts')
 const weighing = ref<PaperRow | null>(null)
 
 // Product lookup: cache of dimensions found or confirmed earlier.
@@ -405,6 +411,13 @@ function resetAll() {
       <template #footer><Button label="Done" icon="pi pi-check" @click="showSettings = false" /></template>
     </Dialog>
 
+    <Tabs v-model:value="tab" class="inputs">
+      <TabList>
+        <Tab value="gifts">Gifts</Tab>
+        <Tab value="paper">Paper in stock</Tab>
+      </TabList>
+      <TabPanels>
+    <TabPanel value="gifts">
     <Card>
       <template #title>Gifts</template>
       <template #content>
@@ -461,7 +474,9 @@ function resetAll() {
         <Button label="Add gift" icon="pi pi-plus" severity="secondary" @click="addGift" />
       </template>
     </Card>
+    </TabPanel>
 
+    <TabPanel value="paper">
     <Card>
       <template #title>Paper in stock</template>
       <template #content>
@@ -506,6 +521,9 @@ function resetAll() {
         </div>
       </template>
     </Card>
+    </TabPanel>
+      </TabPanels>
+    </Tabs>
 
     <Card>
       <template #title>Results</template>
