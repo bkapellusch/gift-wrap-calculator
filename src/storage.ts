@@ -1,4 +1,4 @@
-import { defaultState, emptyWeigh, isPaperCategory, uid, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
+import { defaultOccasions, defaultState, emptyWeigh, uid, type Occasion, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
 
 export const STORAGE_KEY = 'gift-wrap-calculator:state'
 
@@ -27,6 +27,18 @@ function weighNotes(v: unknown): WeighNotes {
  * rather than trusted, and null comes back when the text is not usable at all,
  * so the caller falls back to defaults instead of crashing on a bad save.
  */
+function parseOccasions(v: unknown): Occasion[] {
+  if (!Array.isArray(v)) return defaultOccasions()
+  const seen = new Set<string>()
+  const out: Occasion[] = []
+  for (const o of v) {
+    if (!isObj(o) || typeof o.id !== 'string' || !o.id || seen.has(o.id)) continue
+    seen.add(o.id)
+    out.push({ id: o.id, name: str(o.name) })
+  }
+  return out
+}
+
 export function parseState(text: string | null): AppState | null {
   if (!text) return null
   let raw: unknown
@@ -38,11 +50,16 @@ export function parseState(text: string | null): AppState | null {
   if (!isObj(raw) || raw.version !== 1) return null
   const d = defaultState()
 
+  const occasions = parseOccasions(raw.occasions)
+  const occasionIds = new Set(occasions.map((o) => o.id))
+  // Saved before the rename from "category" still counts.
+  const occasionOf = (p: Record<string, unknown>) => [p.occasion, p.category].find((v): v is string => typeof v === 'string' && occasionIds.has(v)) ?? ''
+
   const papers: PaperRow[] = (Array.isArray(raw.papers) ? raw.papers : []).filter(isObj).map((p) => ({
     id: str(p.id) || uid(),
     name: str(p.name),
     kind: p.kind === 'sheet' ? 'sheet' : 'roll',
-    category: isPaperCategory(p.category) ? p.category : 'other',
+    occasion: occasionOf(p),
     width: num(p.width),
     length: num(p.length),
     weigh: weighNotes(p.weigh),
@@ -66,6 +83,7 @@ export function parseState(text: string | null): AppState | null {
     version: 1,
     unit: raw.unit === 'cm' ? 'cm' : 'in',
     allowRotation: raw.allowRotation !== false,
+    occasions,
     seam: 'seam' in raw ? num(raw.seam) : d.seam,
     margin: 'margin' in raw ? num(raw.margin) : d.margin,
     minUsable: 'minUsable' in raw ? num(raw.minUsable) : d.minUsable,

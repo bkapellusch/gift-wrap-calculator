@@ -29,21 +29,26 @@ export interface WeighNotes {
 
 export const emptyWeigh = (): WeighNotes => ({ sampleWidthMm: null, sampleLengthMm: null, sampleGrams: null, coreGrams: null })
 
-/** What occasion a paper is for. Add new ones here; stored papers with an unknown value fall back to 'other'. */
-export const PAPER_CATEGORIES = [
-  { value: 'christmas', label: 'Christmas' },
-  { value: 'birthday', label: 'Birthday' },
-  { value: 'other', label: 'Other' },
-] as const
-export type PaperCategory = (typeof PAPER_CATEGORIES)[number]['value']
-export const isPaperCategory = (v: unknown): v is PaperCategory => PAPER_CATEGORIES.some((c) => c.value === v)
+/** An occasion papers can be filed under. The user keeps this list in Settings. */
+export interface Occasion {
+  id: string
+  name: string
+}
+
+/** What a new install starts with. The ids are fixed so papers saved earlier still match. */
+export const defaultOccasions = (): Occasion[] => [
+  { id: 'christmas', name: 'Christmas' },
+  { id: 'birthday', name: 'Birthday' },
+  { id: 'other', name: 'Other' },
+]
 
 /** One piece of paper in stock as typed, in the display unit. */
 export interface PaperRow {
   id: string
   name: string
   kind: 'roll' | 'sheet'
-  category: PaperCategory
+  /** Id of one of the state's occasions, or empty for none. */
+  occasion: string
   width: number | null
   length: number | null
   weigh: WeighNotes
@@ -53,6 +58,7 @@ export interface AppState {
   version: 1
   unit: Unit
   allowRotation: boolean
+  occasions: Occasion[]
   seam: number | null
   margin: number | null
   /** Smallest side of a leftover worth keeping, in the display unit. */
@@ -70,10 +76,11 @@ export function defaultState(): AppState {
     version: 1,
     unit: 'in',
     allowRotation: true,
+    occasions: defaultOccasions(),
     seam: 1,
     margin: 0.5,
     minUsable: 6,
     gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
-    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', category: 'other', width: 30, length: 300, weigh: emptyWeigh() }],
+    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', occasion: 'other', width: 30, length: 300, weigh: emptyWeigh() }],
   }
 }

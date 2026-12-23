@@ -18,7 +18,7 @@ describe('App', () => {
     expect(html).not.toContain('Seam overlap') // settings stay hidden until opened
     expect(html).toContain('aria-label="Estimate length by weight"') // each roll gets a weigh button
     expect(html).toContain('aria-label="Add pattern photo"') // and a button to photograph its pattern
-    expect(html).toContain('All (1)') // the category filter, counting the one default roll
+    expect(html).toContain('All (1)') // the occasion filter, counting the one default roll
     expect(html).toContain('Other (1)')
   })
 })

@@ -28,7 +28,7 @@ import { applyLayout, layoutRemnants } from './engine/remnants'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
 import WeighRoll from './WeighRoll.vue'
-import { emptyWeigh, PAPER_CATEGORIES, uid, type GiftRow, type PaperCategory, type PaperRow, type WeighNotes } from './model'
+import { emptyWeigh, uid, type GiftRow, type PaperRow, type WeighNotes } from './model'
 import { loadCache, putProduct, saveCache } from './lookup/cache'
 import { parseLookupInput } from './lookup/codes'
 import { lookupProduct } from './lookup/lookup'
@@ -300,21 +300,41 @@ const kindLabel = (p: Roll) => (p.kind === 'sheet' ? 'leftover sheet' : 'roll')
 const addGift = () =>
   state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, allowed: [], code: '', note: '' })
 /** Which paper the inventory table shows. Only the table is filtered: the plan always uses all paper. */
-const paperFilter = ref<'all' | PaperCategory>('all')
+const paperFilter = ref('all') // 'all', 'none' (no occasion), or an occasion id
 const shownPapers = computed(() =>
-  paperFilter.value === 'all' ? state.papers : state.papers.filter((p) => p.category === paperFilter.value),
+  paperFilter.value === 'all'
+    ? state.papers
+    : state.papers.filter((p) => p.occasion === (paperFilter.value === 'none' ? '' : paperFilter.value)),
 )
-const filterOptions = computed(() => [
-  { value: 'all', label: `All (${state.papers.length})` },
-  ...PAPER_CATEGORIES.map((c) => ({ value: c.value, label: `${c.label} (${state.papers.filter((p) => p.category === c.value).length})` })),
-])
+const occasionName = (o: { name: string }) => o.name.trim() || 'Unnamed occasion'
+const filterOptions = computed(() => {
+  const count = (id: string) => state.papers.filter((p) => p.occasion === id).length
+  return [
+    { value: 'all', label: `All (${state.papers.length})` },
+    ...state.occasions.map((o) => ({ value: o.id, label: `${occasionName(o)} (${count(o.id)})` })),
+    ...(count('') ? [{ value: 'none', label: `No occasion (${count('')})` }] : []),
+  ]
+})
+// A filter on something that is gone (an occasion removed, or the last unfiled paper filed) would show an empty table.
+watch(filterOptions, (opts) => {
+  if (!opts.some((o) => o.value === paperFilter.value)) paperFilter.value = 'all'
+})
+
+const addOccasion = () => state.occasions.push({ id: uid(), name: '' })
+function removeOccasion(id: string) {
+  const used = state.papers.filter((p) => p.occasion === id).length
+  const name = occasionName(state.occasions.find((o) => o.id === id)!)
+  if (used && !window.confirm(`${used} paper${used === 1 ? ' is' : 's are'} filed under "${name}". They will be left with no occasion. Remove it?`)) return
+  state.occasions = state.occasions.filter((o) => o.id !== id)
+  for (const p of state.papers) if (p.occasion === id) p.occasion = ''
+}
 const addPaper = (kind: 'roll' | 'sheet') =>
   state.papers.push({
     id: uid(),
     name: kind === 'roll' ? `Roll ${state.papers.length + 1}` : `Leftover ${state.papers.length + 1}`,
     kind,
-    // Added while a category is showing: file it there, or it would vanish from the table.
-    category: paperFilter.value === 'all' ? 'other' : paperFilter.value,
+    // Added while an occasion is showing: file it there, or it would vanish from the table.
+    occasion: state.occasions.some((o) => o.id === paperFilter.value) ? paperFilter.value : '',
     width: null,
     length: null,
     weigh: emptyWeigh(),
@@ -328,7 +348,7 @@ const unitOptions = [
   { label: 'inches', value: 'in' },
   { label: 'centimeters', value: 'cm' },
 ]
-const categoryOptions = [...PAPER_CATEGORIES]
+const occasionOptions = computed(() => state.occasions.map((o) => ({ value: o.id, label: occasionName(o) })))
 const kindOptions = [
   { label: 'Roll', value: 'roll' },
   { label: 'Leftover sheet', value: 'sheet' },
@@ -352,7 +372,7 @@ function confirmCuts() {
   )
     return
 
-  const categoryOf = new Map(state.papers.map((p) => [p.id, p.category]))
+  const occasionOf = new Map(state.papers.map((p) => [p.id, p.occasion]))
   const after = applyLayout(validPapers.value, l, minUsableMm.value, uid)
   const byId = new Map(after.map((p) => [p.id, p]))
   const validIds = new Set(validPapers.value.map((p) => p.id))
@@ -371,7 +391,7 @@ function confirmCuts() {
       id: p.id,
       name: p.name,
       kind: 'sheet',
-      category: categoryOf.get(p.madeFrom ?? '') ?? 'other',
+      occasion: occasionOf.get(p.madeFrom ?? '') ?? '',
       width: displayDown(p.widthMm),
       length: displayDown(p.lengthMm),
       weigh: emptyWeigh(),
@@ -457,6 +477,14 @@ function resetAll() {
       <Message v-if="!settingsOk" severity="error" size="small">Seam overlap, end margin and minimum leftover size must be zero or more.</Message>
       <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test. Sheet sizes are rounded up to the next whole {{ state.unit === 'in' ? 'inch' : 'centimeter' }} so cuts are easy to measure.</p>
 
+      <h3 class="dialog-heading">Occasions</h3>
+      <p class="hint">What each paper is for. Pick one per paper in the Paper in stock tab.</p>
+      <div v-for="o in state.occasions" :key="o.id" class="occasion-row">
+        <InputText v-model="o.name" placeholder="Occasion name" aria-label="Occasion name" fluid />
+        <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove occasion" @click="removeOccasion(o.id)" />
+      </div>
+      <Button label="Add occasion" icon="pi pi-plus" severity="secondary" size="small" @click="addOccasion" />
+
       <h3 class="dialog-heading">LEGO set lookup</h3>
       <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
       <div class="field">
@@ -537,18 +565,18 @@ function resetAll() {
     <Card>
       <template #title>Paper in stock</template>
       <template #content>
-        <SelectButton v-model="paperFilter" :options="filterOptions" option-label="label" option-value="value" :allow-empty="false" aria-label="Show paper by category" />
+        <SelectButton v-model="paperFilter" :options="filterOptions" option-label="label" option-value="value" :allow-empty="false" aria-label="Show paper by occasion" />
         <p v-if="paperFilter !== 'all'" class="hint">Showing {{ shownPapers.length }} of {{ state.papers.length }}. Paper that is hidden here is still used in the plan.</p>
         <DataTable :value="shownPapers" data-key="id" :expanded-rows="paperExpanded" size="small" striped-rows class="table">
-          <template #empty>{{ state.papers.length ? 'No paper in this category.' : 'No paper yet. Add a roll or a leftover sheet below.' }}</template>
+          <template #empty>{{ state.papers.length ? 'No paper for this occasion.' : 'No paper yet. Add a roll or a leftover sheet below.' }}</template>
           <Column header="Name" style="min-width: 10rem">
             <template #body="{ data }"><InputText v-model="data.name" aria-label="Paper name" fluid /></template>
           </Column>
           <Column header="Type" style="min-width: 10rem">
             <template #body="{ data }"><Select v-model="data.kind" :options="kindOptions" option-label="label" option-value="value" aria-label="Type" fluid /></template>
           </Column>
-          <Column header="Category" style="min-width: 9rem">
-            <template #body="{ data }"><Select v-model="data.category" :options="categoryOptions" option-label="label" option-value="value" aria-label="Category" fluid /></template>
+          <Column header="Occasion" style="min-width: 9rem">
+            <template #body="{ data }"><Select :model-value="data.occasion || null" :options="occasionOptions" option-label="label" option-value="value" placeholder="None" show-clear aria-label="Occasion" fluid @update:model-value="data.occasion = $event ?? ''" /></template>
           </Column>
           <Column header="Width">
             <template #body="{ data }"><InputNumber v-model="data.width" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Width" /></template>
@@ -650,6 +678,7 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .page { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: flex; flex-direction: column; gap: 1rem; }
 .page h1 { margin: 0 0 0.25rem; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.occasion-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
 .dialog-heading { margin: 0.5rem 0; font-size: 1.05rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; align-items: end; margin-bottom: 0.75rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; }

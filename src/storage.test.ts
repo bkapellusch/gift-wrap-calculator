@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultState, emptyWeigh } from './model'
+import { defaultOccasions, defaultState, emptyWeigh } from './model'
 import { loadState, parseState, saveState, serializeState, STORAGE_KEY } from './storage'
 
 const memory = () => {
@@ -11,7 +11,7 @@ describe('storage', () => {
   it('round-trips state', () => {
     const s = defaultState()
     s.gifts[0]!.allowed = [s.papers[0]!.id]
-    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', category: 'christmas', width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
+    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', occasion: 'christmas', width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
     expect(parseState(serializeState(s))).toEqual(s)
   })
 
@@ -36,7 +36,7 @@ describe('storage', () => {
     expect(s.unit).toBe('in')
     expect(s.seam).toBeNull()
     expect(s.papers).toEqual([
-      { id: 'a', name: '', kind: 'roll', category: 'other', width: null, length: 100, weigh: emptyWeigh() },
+      { id: 'a', name: '', kind: 'roll', occasion: '', width: null, length: 100, weigh: emptyWeigh() },
     ])
     expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, allowed: ['a'] })
   })
@@ -80,19 +80,46 @@ describe('storage', () => {
   })
 })
 
-describe('paper categories', () => {
-  it('keeps a known category and falls back to other for anything else', () => {
+describe('paper occasions', () => {
+  it('keeps a known occasion and leaves anything else unfiled', () => {
     const s = parseState(
       JSON.stringify({
         version: 1,
         gifts: [],
         papers: [
-          { id: 'a', kind: 'roll', category: 'birthday' },
-          { id: 'b', kind: 'roll', category: 'easter' },
+          { id: 'a', kind: 'roll', occasion: 'birthday' },
+          { id: 'b', kind: 'roll', occasion: 'easter' },
           { id: 'c', kind: 'roll' },
         ],
       }),
     )!
-    expect(s.papers.map((p) => p.category)).toEqual(['birthday', 'other', 'other'])
+    expect(s.papers.map((p) => p.occasion)).toEqual(['birthday', '', ''])
+  })
+
+  it('reads papers saved under the old name, category', () => {
+    const s = parseState(JSON.stringify({ version: 1, gifts: [], papers: [{ id: 'a', kind: 'roll', category: 'christmas' }] }))!
+    expect(s.papers[0]!.occasion).toBe('christmas')
+  })
+
+  it('starts with the default occasions when none were saved', () => {
+    expect(parseState(JSON.stringify({ version: 1, gifts: [], papers: [] }))!.occasions).toEqual(defaultOccasions())
+  })
+
+  it('keeps the user\'s own list, including an empty one, and drops malformed or repeated entries', () => {
+    const s = parseState(
+      JSON.stringify({
+        version: 1,
+        gifts: [],
+        papers: [
+          { id: 'a', kind: 'roll', occasion: 'x1' },
+          { id: 'b', kind: 'roll', occasion: 'christmas' },
+        ],
+        occasions: [{ id: 'x1', name: 'Easter' }, { id: 'x1', name: 'Again' }, { id: '', name: 'No id' }, 'junk', { id: 'x2' }],
+      }),
+    )!
+    expect(s.occasions).toEqual([{ id: 'x1', name: 'Easter' }, { id: 'x2', name: '' }])
+    // A paper pointing at an occasion that is not in the list is left unfiled.
+    expect(s.papers.map((p) => p.occasion)).toEqual(['x1', ''])
+    expect(parseState(JSON.stringify({ version: 1, gifts: [], papers: [], occasions: [] }))!.occasions).toEqual([])
   })
 })

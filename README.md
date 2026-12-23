@@ -30,7 +30,7 @@ Provider access, licensing, quotas and actual dimension availability must be ver
 
 ## Paper inventory
 
-- Track multiple rolls with names, categories, widths and remaining lengths.
+- Track multiple rolls with names, occasions, widths and remaining lengths.
 - Track rectangular leftover sheets and reuse them when practical.
 - Optionally restrict paper selection per gift, and optionally prevent rotation.
 - Update inventory after the user confirms actual cuts.
