@@ -1,1 +1,23 @@
-{"name":"gift-wrap-calculator","private":true,"version":"0.0.0","type":"module","scripts":{"dev":"vite","build":"vue-tsc --noEmit && vite build","typecheck":"vue-tsc --noEmit","test":"vitest run"},"dependencies":{"vue":"^3.5.48"},"devDependencies":{"@vitejs/plugin-vue":"^6.1.2","typescript":"^6.0.3","vite":"^8.4.5","vitest":"^5.1.2","vue-tsc":"^3.4.4"}}
+{
+  "name": "gift-wrap-calculator",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node -e \"for (const d of ['.vitest-cache','.vitest-vite']) require('fs').rmSync('node_modules/'+d,{recursive:true,force:true})\" && vitest run"
+  },
+  "dependencies": {
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  }
+}
