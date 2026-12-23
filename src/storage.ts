@@ -1,4 +1,4 @@
-import { defaultOccasions, defaultState, emptyWeigh, uid, type Occasion, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
+import { defaultOccasions, defaultState, emptySession, emptyWeigh, uid, type Occasion, type Session, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
 
 export const STORAGE_KEY = 'gift-wrap-calculator:state'
 
@@ -74,10 +74,20 @@ export function parseState(text: string | null): AppState | null {
     w: num(g.w),
     h: num(g.h),
     qty: num(g.qty),
+    giftee: str(g.giftee),
     code: str(g.code),
     note: str(g.note),
-    allowed: (Array.isArray(g.allowed) ? g.allowed : []).filter((x): x is string => typeof x === 'string' && ids.has(x)),
   }))
+  const giftIds = new Set(gifts.map((g) => g.id))
+
+  // A session only keeps what still exists.
+  const rs = isObj(raw.session) ? raw.session : {}
+  const session: Session = {
+    ...emptySession(),
+    giftIds: [...new Set((Array.isArray(rs.giftIds) ? rs.giftIds : []).filter((x): x is string => typeof x === 'string' && giftIds.has(x)))],
+    occasion: rs.occasion === 'any' || (typeof rs.occasion === 'string' && occasionIds.has(rs.occasion)) ? (rs.occasion as string) : '',
+    paperId: typeof rs.paperId === 'string' && ids.has(rs.paperId) ? rs.paperId : '',
+  }
 
   return {
     version: 1,
@@ -89,6 +99,7 @@ export function parseState(text: string | null): AppState | null {
     minUsable: 'minUsable' in raw ? num(raw.minUsable) : d.minUsable,
     gifts,
     papers,
+    session,
   }
 }
 

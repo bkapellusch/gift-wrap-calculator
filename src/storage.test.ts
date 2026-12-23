@@ -10,7 +10,8 @@ const memory = () => {
 describe('storage', () => {
   it('round-trips state', () => {
     const s = defaultState()
-    s.gifts[0]!.allowed = [s.papers[0]!.id]
+    s.gifts[0]!.giftee = 'Grandma'
+    s.session = { giftIds: [s.gifts[0]!.id], occasion: 'christmas', paperId: s.papers[0]!.id }
     s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', occasion: 'christmas', width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
     expect(parseState(serializeState(s))).toEqual(s)
   })
@@ -30,7 +31,7 @@ describe('storage', () => {
         unit: 'furlongs',
         seam: 'lots',
         papers: [{ id: 'a', name: 5, width: '30', length: 100, kind: 'weird' }, 'junk'],
-        gifts: [{ name: 'X', l: 1, w: 2, h: null, qty: NaN, allowed: ['a', 'gone', 7] }],
+        gifts: [{ name: 'X', l: 1, w: 2, h: null, qty: NaN, giftee: 7 }],
       }),
     )!
     expect(s.unit).toBe('in')
@@ -38,7 +39,7 @@ describe('storage', () => {
     expect(s.papers).toEqual([
       { id: 'a', name: '', kind: 'roll', occasion: '', width: null, length: 100, weigh: emptyWeigh() },
     ])
-    expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, allowed: ['a'] })
+    expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, giftee: '' })
   })
 
   it('keeps valid weighing notes and drops invalid ones', () => {
@@ -77,6 +78,30 @@ describe('storage', () => {
     expect(saveState(s, store)).toBe(true)
     expect(store.m.has(STORAGE_KEY)).toBe(true)
     expect(loadState(store).unit).toBe('cm')
+  })
+})
+
+describe('session', () => {
+  const saved = (session: unknown) =>
+    parseState(
+      JSON.stringify({
+        version: 1,
+        papers: [{ id: 'p', kind: 'roll' }],
+        gifts: [{ id: 'g1' }, { id: 'g2' }],
+        session,
+      }),
+    )!.session
+
+  it('keeps what still exists and drops the rest', () => {
+    expect(saved({ giftIds: ['g2', 'gone', 'g2', 4], occasion: 'birthday', paperId: 'p' })).toEqual({ giftIds: ['g2'], occasion: 'birthday', paperId: 'p' })
+    expect(saved({ giftIds: [], occasion: 'easter', paperId: 'gone' })).toEqual({ giftIds: [], occasion: '', paperId: '' })
+    expect(saved({ occasion: 'any' }).occasion).toBe('any')
+  })
+
+  it('starts empty when nothing was saved, and ignores an old paper restriction on gifts', () => {
+    expect(saved(undefined)).toEqual({ giftIds: [], occasion: '', paperId: '' })
+    const s = parseState(JSON.stringify({ version: 1, papers: [], gifts: [{ id: 'g', allowed: ['p'] }] }))!
+    expect(s.gifts[0]).not.toHaveProperty('allowed')
   })
 })
 

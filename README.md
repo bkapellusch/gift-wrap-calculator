@@ -32,7 +32,8 @@ Provider access, licensing, quotas and actual dimension availability must be ver
 
 - Track multiple rolls with names, occasions, widths and remaining lengths.
 - Track rectangular leftover sheets and reuse them when practical.
-- Optionally restrict paper selection per gift, and optionally prevent rotation.
+- Wrap in sessions: pick the gifts to wrap now and an occasion, and the app suggests the paper of that occasion that fits them all and leaves the least over. Rotation can optionally be turned off.
+- Keep a gift inventory with who each gift is for.
 - Update inventory after the user confirms actual cuts.
 
 ## Optimization approach

@@ -8,7 +8,6 @@ import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
-import MultiSelect from 'primevue/multiselect'
 import Password from 'primevue/password'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
@@ -25,6 +24,7 @@ import { optimize } from './engine/optimizer'
 import type { UnplacedReason } from './engine/plan'
 import { suggestPurchase } from './engine/purchase'
 import { applyLayout, layoutRemnants } from './engine/remnants'
+import { rankPapers, type PaperFit } from './engine/suggest'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
 import WeighRoll from './WeighRoll.vue'
@@ -80,7 +80,7 @@ async function onPhoto(e: Event) {
 
 const unit = computed(() => state.unit)
 const showSettings = ref(false)
-const tab = ref('gifts')
+const tab = ref('session')
 const weighing = ref<PaperRow | null>(null)
 
 // Product lookup: cache of dimensions found or confirmed earlier.
@@ -123,7 +123,7 @@ async function runLookup() {
           w: dispDim(p.dims.widthMm),
           h: dispDim(p.dims.heightMm),
           qty: 1,
-          allowed: [],
+          giftee: '',
           code: p.key,
           note: `Box size from ${sourceLabel[p.source]}${outcome.fromCache ? ' (saved earlier)' : ''}, ${confidenceHint[p.confidence]}.`,
         })
@@ -149,7 +149,7 @@ async function runLookup() {
 }
 
 function addBlankForCode() {
-  state.gifts.push({ id: uid(), name: '', l: null, w: null, h: null, qty: 1, allowed: [], code: lookupMissCode.value, note: 'Box size not found: enter it by hand.' })
+  state.gifts.push({ id: uid(), name: '', l: null, w: null, h: null, qty: 1, giftee: '', code: lookupMissCode.value, note: 'Box size not found: enter it by hand.' })
   lookupMissCode.value = ''
   lookupMessage.value = ''
   lookupInput.value = ''
@@ -198,36 +198,75 @@ const paperProblem = (p: PaperRow) =>
 const nonNeg = (v: number | null) => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const settingsOk = computed(() => nonNeg(state.seam) && nonNeg(state.margin) && nonNeg(state.minUsable))
 
-const validPapers = computed<Roll[]>(() =>
+const paperName = (p: PaperRow) => p.name.trim() || `Paper ${state.papers.indexOf(p) + 1}`
+const giftName = (g: GiftRow) => g.name.trim() || `Gift ${state.gifts.indexOf(g) + 1}`
+
+/** Valid paper, each remembering the row it came from. */
+const validPaperRows = computed(() =>
   state.papers
     .filter((p) => !paperProblem(p))
-    .map((p, i) => ({
-      id: p.id,
-      name: p.name.trim() || `Paper ${i + 1}`,
-      kind: p.kind,
-      widthMm: toMm(p.width!, state.unit),
-      lengthMm: toMm(p.length!, state.unit),
+    .map((row) => ({
+      row,
+      roll: {
+        id: row.id,
+        name: paperName(row),
+        kind: row.kind,
+        widthMm: toMm(row.width!, state.unit),
+        lengthMm: toMm(row.length!, state.unit),
+      } as Roll,
     })),
 )
+const validPapers = computed(() => validPaperRows.value.map((x) => x.roll))
 
-/** Valid gifts, each remembering the row it came from. */
-const validGifts = computed(() => {
-  const out: { gift: Gift; row: GiftRow }[] = []
-  state.gifts.forEach((r, i) => {
-    if (giftProblem(r)) return
-    out.push({
-      row: r,
-      gift: {
-        name: r.name.trim() || `Gift ${i + 1}`,
-        quantity: r.qty as number,
-        allowedPaperIds: r.allowed.length ? [...r.allowed] : undefined,
-        box: { lengthMm: toMm(r.l!, state.unit), widthMm: toMm(r.w!, state.unit), heightMm: toMm(r.h!, state.unit) },
-      },
-    })
-  })
-  return out
+// The session: the gifts picked to wrap now, the occasion, and the paper.
+const session = state.session
+const sessionRows = computed(() => state.gifts.filter((g) => session.giftIds.includes(g.id)))
+/** For the gift table's checkboxes: the picked rows, kept in the order of the gift list. */
+const sessionSelection = computed({
+  get: () => sessionRows.value,
+  set: (rows: GiftRow[]) => (session.giftIds = rows.map((r) => r.id)),
 })
+// Forget picked gifts that are gone (removed, or all wrapped by confirming cuts).
+watch(
+  () => state.gifts.map((g) => g.id).join(),
+  () => {
+    const ids = new Set(state.gifts.map((g) => g.id))
+    session.giftIds = session.giftIds.filter((id) => ids.has(id))
+  },
+)
+const incompletePicks = computed(() => sessionRows.value.filter((g) => giftProblem(g)))
+
+/** The picked gifts that can be planned, each remembering the row it came from. */
+const validGifts = computed(() =>
+  sessionRows.value
+    .filter((r) => !giftProblem(r))
+    .map((row) => ({
+      row,
+      gift: {
+        name: giftName(row),
+        quantity: row.qty as number,
+        box: { lengthMm: toMm(row.l!, state.unit), widthMm: toMm(row.w!, state.unit), heightMm: toMm(row.h!, state.unit) },
+      } as Gift,
+    })),
+)
 const giftList = computed(() => validGifts.value.map((x) => x.gift))
+
+const sessionOccasionOptions = computed(() => [
+  ...state.occasions.map((o) => ({ value: o.id, label: occasionName(o) })),
+  { value: 'any', label: 'Any occasion' },
+])
+const sessionOccasionName = computed(() => sessionOccasionOptions.value.find((o) => o.value === session.occasion)?.label ?? '')
+// A paper picked by hand belongs to the occasion it was picked for.
+watch(
+  () => session.occasion,
+  () => (session.paperId = ''),
+)
+/** Paper the session may use: valid, and for the picked occasion. */
+const candidatePapers = computed(() =>
+  session.occasion === ''
+    ? []
+    : validPaperRows.value.filter((x) => session.occasion === 'any' || x.row.occasion === session.occasion).map((x) => x.roll),
+)
 
 const allowances = computed(() => ({
   seamOverlapMm: toMm(state.seam ?? 0, state.unit),
@@ -236,13 +275,25 @@ const allowances = computed(() => ({
 }))
 const minUsableMm = computed(() => toMm(state.minUsable ?? 0, state.unit))
 
-const ready = computed(() => settingsOk.value && validPapers.value.length > 0 && giftList.value.length > 0)
+const ready = computed(() => settingsOk.value && candidatePapers.value.length > 0 && giftList.value.length > 0)
 
-const layout = computed(() =>
-  ready.value ? optimize(giftList.value, validPapers.value, allowances.value, state.allowRotation) : null,
-)
+/** Every candidate paper, best first: wraps the most gifts, then leaves the least over. */
+const fits = computed(() => (ready.value ? rankPapers(giftList.value, candidatePapers.value, allowances.value, state.allowRotation) : []))
+const suggested = computed(() => fits.value[0])
+/** The paper picked by hand if it is still a candidate, else the suggested one. */
+const chosen = computed(() => fits.value.find((f) => f.paper.id === session.paperId) ?? suggested.value)
+const chosenSelection = computed({
+  get: () => chosen.value ?? null,
+  set: (f: PaperFit | null) => (session.paperId = f ? f.paper.id : ''),
+})
+const leftText = (f: PaperFit) =>
+  f.paper.kind === 'sheet'
+    ? `${area(f.leftoverMm2)} ${unit.value}² left`
+    : `${d(f.paper.lengthMm - (f.layout.rolls[0]?.usedLengthMm ?? 0))} ${unit.value} left of ${d(f.paper.lengthMm)}`
+
+const layout = computed(() => chosen.value?.layout ?? null)
 const baseline = computed(() =>
-  ready.value ? baselineLayout(giftList.value, validPapers.value, allowances.value, state.allowRotation) : null,
+  chosen.value ? baselineLayout(giftList.value, [chosen.value.paper], allowances.value, state.allowRotation) : null,
 )
 // Safety net: the optimizer is checked every time. A failure here is a bug, not user error.
 const layoutErrors = computed(() =>
@@ -251,14 +302,14 @@ const layoutErrors = computed(() =>
 const remnants = computed(() => (layout.value ? layoutRemnants(layout.value, minUsableMm.value) : null))
 const purchase = computed(() =>
   layout.value && layout.value.unplaced.length
-    ? suggestPurchase(giftList.value, validPapers.value, allowances.value, state.allowRotation)
+    ? suggestPurchase(giftList.value, [chosen.value!.paper], allowances.value, state.allowRotation)
     : undefined,
 )
 
 const d = (mm: number) => fromMm(mm, state.unit).toFixed(2)
 const area = (mm2: number) => (mm2 / toMm(1, state.unit) ** 2).toFixed(1)
 const reasonText: Record<UnplacedReason, string> = {
-  'no-roll-wide-enough': 'does not fit the width of any paper it may use',
+  'no-roll-wide-enough': 'too big for this paper',
   'out-of-paper': 'not enough paper left',
   'no-allowed-paper': 'none of the paper it is restricted to is in stock',
 }
@@ -266,11 +317,11 @@ const reasonText: Record<UnplacedReason, string> = {
 const lines = computed(() => {
   const l = layout.value
   if (!l) return []
-  return validGifts.value.map(({ gift }, gi) => {
+  return validGifts.value.map(({ gift, row }, gi) => {
     const mine = l.rolls.flatMap((r) => r.placements.filter((p) => p.giftIndex === gi).map((p) => ({ p, roll: r.roll })))
     const sheets = [...new Set(mine.map(({ p }) => `${d(p.placed.widthMm)} × ${d(p.placed.lengthMm)}${p.placed.rotated ? ' (rotated)' : ''}`))]
     const rollNames = [...new Set(mine.map(({ roll }) => roll.name))]
-    return { gift, placed: mine.length, sheets, rollNames, bad: l.unplaced.filter((u) => u.giftIndex === gi) }
+    return { gift, giftee: row.giftee.trim(), placed: mine.length, sheets, rollNames, bad: l.unplaced.filter((u) => u.giftIndex === gi) }
   })
 })
 const placedTotal = computed(() => layout.value?.rolls.reduce((n, r) => n + r.placements.length, 0) ?? 0)
@@ -298,8 +349,8 @@ const keptPieces = computed(() => {
 const kindLabel = (p: Roll) => (p.kind === 'sheet' ? 'leftover sheet' : 'roll')
 
 const addGift = () =>
-  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, allowed: [], code: '', note: '' })
-/** Which paper the inventory table shows. Only the table is filtered: the plan always uses all paper. */
+  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, giftee: '', code: '', note: '' })
+/** Which paper the inventory table shows. */
 const paperFilter = ref('all') // 'all', 'none' (no occasion), or an occasion id
 const shownPapers = computed(() =>
   paperFilter.value === 'all'
@@ -327,6 +378,7 @@ function removeOccasion(id: string) {
   if (used && !window.confirm(`${used} paper${used === 1 ? ' is' : 's are'} filed under "${name}". They will be left with no occasion. Remove it?`)) return
   state.occasions = state.occasions.filter((o) => o.id !== id)
   for (const p of state.papers) if (p.occasion === id) p.occasion = ''
+  if (session.occasion === id) session.occasion = ''
 }
 const addPaper = (kind: 'roll' | 'sheet') =>
   state.papers.push({
@@ -342,7 +394,6 @@ const addPaper = (kind: 'roll' | 'sheet') =>
 function removePaper(id: string) {
   state.papers = state.papers.filter((p) => p.id !== id)
   delete photos[id]
-  for (const g of state.gifts) g.allowed = g.allowed.filter((a) => a !== id)
 }
 const unitOptions = [
   { label: 'inches', value: 'in' },
@@ -360,14 +411,14 @@ const paperExpanded = computed(() => Object.fromEntries(state.papers.filter((p) 
 /** Round down in the display unit so a recorded leftover is never bigger than the real one. */
 const displayDown = (mm: number) => Math.floor(fromMm(mm, state.unit) * 100 + 1e-6) / 100
 
-/** Record that the planned cuts were made: shrink the stock and drop wrapped gifts. */
+/** Record that the planned cuts were made: shrink the paper and drop wrapped gifts from the list. */
 function confirmCuts() {
   const l = layout.value
   if (!l || placedTotal.value === 0) return
   if (
     !window.confirm(
-      'Record these cuts?\n\nThis shortens the rolls, replaces used leftover sheets with what remains, ' +
-        'and removes the wrapped gifts from the list. It cannot be undone.',
+      'Record these cuts?\n\nThis shortens the roll (or replaces the leftover sheet with what remains) ' +
+        'and removes the wrapped gifts from your gift list. It cannot be undone.',
     )
   )
     return
@@ -498,13 +549,125 @@ function resetAll() {
 
     <Tabs v-model:value="tab" class="inputs">
       <TabList>
+        <Tab value="session">Session</Tab>
         <Tab value="gifts">Gifts</Tab>
         <Tab value="paper">Paper in stock</Tab>
       </TabList>
       <TabPanels>
+    <TabPanel value="session">
+    <Card>
+      <template #title>Wrapping session</template>
+      <template #subtitle>Pick the gifts to wrap now and the occasion. The paper that fits them all and leaves the least over is suggested.</template>
+      <template #content>
+        <h3 class="section-heading">1. Gifts to wrap</h3>
+        <DataTable v-model:selection="sessionSelection" :value="state.gifts" data-key="id" size="small" striped-rows class="table" sort-mode="single">
+          <template #empty>No gifts yet. Add them in the Gifts tab.</template>
+          <Column selection-mode="multiple" header-style="width: 3rem" />
+          <Column header="Gift" field="name" sortable><template #body="{ data }">{{ giftName(data) }}</template></Column>
+          <Column header="Giftee" field="giftee" sortable><template #body="{ data }">{{ data.giftee.trim() || '—' }}</template></Column>
+          <Column :header="'Size, L × W × H (' + unit + ')'"><template #body="{ data }">{{ [data.l, data.w, data.h].map((v) => v ?? '?').join(' × ') }}</template></Column>
+          <Column header="Qty" field="qty" />
+        </DataTable>
+        <Message v-if="incompletePicks.length" severity="warn" size="small">
+          Left out until their size and quantity are filled in on the Gifts tab: {{ incompletePicks.map(giftName).join(', ') }}.
+        </Message>
+
+        <h3 class="section-heading">2. Occasion</h3>
+        <Select v-model="session.occasion" :options="sessionOccasionOptions" option-label="label" option-value="value" placeholder="Pick an occasion" aria-label="Session occasion" class="occasion-pick" />
+
+        <h3 class="section-heading">3. Paper</h3>
+        <Message v-if="!settingsOk" severity="warn" size="small">Fix the settings first.</Message>
+        <Message v-else-if="!giftList.length" severity="secondary" size="small">Pick at least one gift above.</Message>
+        <Message v-else-if="!session.occasion" severity="secondary" size="small">Pick an occasion above.</Message>
+        <Message v-else-if="!candidatePapers.length" severity="warn" size="small">
+          No usable paper {{ session.occasion === 'any' ? 'in stock' : 'for ' + sessionOccasionName }}. Add some in the Paper in stock tab, or file existing paper under this occasion.
+        </Message>
+        <template v-else>
+          <Message v-if="suggested && suggested.placed < suggested.total" severity="warn" size="small">
+            No single paper {{ session.occasion === 'any' ? 'in stock' : 'for ' + sessionOccasionName }} wraps all {{ suggested.total }} gifts. The best wraps {{ suggested.placed }}. Pick fewer gifts, or wrap the rest in another session.
+          </Message>
+          <DataTable v-model:selection="chosenSelection" :value="fits" data-key="paper.id" selection-mode="single" :meta-key-selection="false" size="small" striped-rows class="table">
+            <Column selection-mode="single" header-style="width: 3rem" />
+            <Column header="Photo" header-style="width: 4rem">
+              <template #body="{ data }">
+                <button v-if="photos[data.paper.id]" type="button" class="thumb" title="View photo" aria-label="View pattern photo" @click.stop="viewing = data.paper.id"><img :src="photos[data.paper.id]" alt="" /></button>
+                <span v-else class="hint">—</span>
+              </template>
+            </Column>
+            <Column header="Paper">
+              <template #body="{ data }">
+                {{ data.paper.name }}
+                <Tag v-if="data.paper.id === suggested?.paper.id && data.placed > 0" severity="success" value="Suggested" class="tag-gap" />
+              </template>
+            </Column>
+            <Column header="Type"><template #body="{ data }">{{ kindLabel(data.paper) }}</template></Column>
+            <Column header="Wraps"><template #body="{ data }">{{ data.placed }} of {{ data.total }}</template></Column>
+            <Column header="Left over after"><template #body="{ data }">{{ leftText(data) }}</template></Column>
+          </DataTable>
+          <p v-if="chosen && suggested && chosen.paper.id !== suggested.paper.id" class="hint">
+            You picked {{ chosen.paper.name }}. <Button label="Use the suggestion" link size="small" class="inline-link" @click="session.paperId = ''" />
+          </p>
+        </template>
+      </template>
+    </Card>
+
+    <Card>
+      <template #title>Results</template>
+      <template #content>
+        <p class="hint">Layout of the session's gifts on the chosen paper using straight cuts (strips across the paper, then along each strip). It is never worse than cutting gifts one at a time, but it is not proven optimal.</p>
+        <Message v-if="!layout" severity="secondary">The plan appears here once gifts, an occasion and paper are picked above.</Message>
+        <template v-else-if="layout && baseline && remnants && chosen">
+          <Message v-if="layoutErrors.length" severity="error">Internal error: the layout failed validation. {{ layoutErrors.join('; ') }}</Message>
+
+          <div class="stats">
+            <div class="stat"><span class="stat-value">{{ area(layout.consumedAreaMm2) }} {{ unit }}²</span><span class="stat-label">paper used, {{ savedPct.toFixed(0) }}% less than cutting one at a time ({{ area(baseline.consumedAreaMm2) }})</span></div>
+            <div class="stat"><span class="stat-value">{{ utilization(layout).toFixed(0) }}%</span><span class="stat-label">of that paper ends up on gifts (one at a time: {{ utilization(baseline).toFixed(0) }}%)</span></div>
+            <div class="stat"><span class="stat-value">{{ keptPieces.count }} piece{{ keptPieces.count === 1 ? '' : 's' }}</span><span class="stat-label">worth keeping, {{ area(keptPieces.areaMm2) }} {{ unit }}²</span></div>
+            <div class="stat"><span class="stat-value">{{ area(remnants.wasteAreaMm2) }} {{ unit }}²</span><span class="stat-label">discarded as waste</span></div>
+          </div>
+
+          <DataTable :value="lines" size="small" striped-rows class="table">
+            <Column field="gift.name" header="Gift" />
+            <Column header="Giftee"><template #body="{ data }">{{ data.giftee || '—' }}</template></Column>
+            <Column header="Placed"><template #body="{ data }">{{ data.placed }} of {{ data.gift.quantity }}</template></Column>
+            <Column :header="'Sheet(s), across × along (' + unit + ')'"><template #body="{ data }">{{ data.sheets.join('; ') || '—' }}</template></Column>
+            <Column header="Paper"><template #body="{ data }">{{ data.rollNames.join(', ') || '—' }}</template></Column>
+            <Column header="Status">
+              <template #body="{ data }">
+                <Tag v-if="!data.bad.length" severity="success" value="All placed" />
+                <Tag v-for="u in data.bad" :key="u.reason" severity="danger" :value="u.count + ' not placed: ' + reasonText[u.reason as UnplacedReason]" class="tag-gap" />
+              </template>
+            </Column>
+          </DataTable>
+
+          <Message v-if="purchase" severity="warn">
+            Not enough paper to wrap everything. Buying about <b>{{ d(purchase.lengthMm) }} {{ unit }}</b> more of
+            "{{ purchase.rollName }}" ({{ d(purchase.rollWidthMm) }} {{ unit }} wide) would cover the rest, using your current stock first.
+          </Message>
+
+          <DataTable :value="layout.rolls" size="small" striped-rows class="table">
+            <Column field="roll.name" header="Paper" />
+            <Column header="Type"><template #body="{ data }">{{ kindLabel(data.roll) }}</template></Column>
+            <Column header="Length used (optimized)"><template #body="{ data }">{{ d(data.usedLengthMm) }} {{ unit }}</template></Column>
+            <Column header="Length used (one at a time)"><template #body="{ index }">{{ d(baseline.rolls[index]!.usedLengthMm) }} {{ unit }}</template></Column>
+            <Column header="Length in stock"><template #body>{{ d(chosen.paper.lengthMm) }} {{ unit }}</template></Column>
+          </DataTable>
+
+          <Button label="I made these cuts: update my paper and gifts" icon="pi pi-check" :disabled="placedTotal === 0 || layoutErrors.length > 0" @click="confirmCuts" />
+        </template>
+      </template>
+    </Card>
+
+    <Card v-if="layout && baseline && remnants">
+      <template #title>Cutting diagram</template>
+      <template #content><CuttingDiagram :layout="layout" :gifts="giftList" :unit="state.unit" /></template>
+    </Card>
+    </TabPanel>
+
     <TabPanel value="gifts">
     <Card>
       <template #title>Gifts</template>
+      <template #subtitle>Everything you have to wrap. Pick which to wrap now in the Session tab.</template>
       <template #content>
         <form class="lookup" @submit.prevent="runLookup">
           <div class="field grow">
@@ -524,6 +687,9 @@ function resetAll() {
               <InputText v-model="data.name" aria-label="Gift name" fluid />
             </template>
           </Column>
+          <Column header="Giftee" style="min-width: 9rem">
+            <template #body="{ data }"><InputText v-model="data.giftee" placeholder="Who it is for" aria-label="Giftee" fluid /></template>
+          </Column>
           <Column header="Length">
             <template #body="{ data }"><InputNumber v-model="data.l" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Length" /></template>
           </Column>
@@ -535,11 +701,6 @@ function resetAll() {
           </Column>
           <Column header="Qty">
             <template #body="{ data }"><InputNumber v-model="data.qty" :min="1" :max-fraction-digits="0" :use-grouping="false" class="qty" aria-label="Quantity" /></template>
-          </Column>
-          <Column header="Paper" style="min-width: 11rem">
-            <template #body="{ data }">
-              <MultiSelect v-model="data.allowed" :options="state.papers" option-label="name" option-value="id" placeholder="Any paper" display="comma" :show-toggle-all="false" aria-label="Allowed paper" fluid />
-            </template>
           </Column>
           <Column header="">
             <template #body="{ data, index }">
@@ -566,7 +727,7 @@ function resetAll() {
       <template #title>Paper in stock</template>
       <template #content>
         <SelectButton v-model="paperFilter" :options="filterOptions" option-label="label" option-value="value" :allow-empty="false" aria-label="Show paper by occasion" />
-        <p v-if="paperFilter !== 'all'" class="hint">Showing {{ shownPapers.length }} of {{ state.papers.length }}. Paper that is hidden here is still used in the plan.</p>
+        <p v-if="paperFilter !== 'all'" class="hint">Showing {{ shownPapers.length }} of {{ state.papers.length }}.</p>
         <DataTable :value="shownPapers" data-key="id" :expanded-rows="paperExpanded" size="small" striped-rows class="table">
           <template #empty>{{ state.papers.length ? 'No paper for this occasion.' : 'No paper yet. Add a roll or a leftover sheet below.' }}</template>
           <Column header="Name" style="min-width: 10rem">
@@ -619,57 +780,6 @@ function resetAll() {
       </TabPanels>
     </Tabs>
 
-    <Card>
-      <template #title>Results</template>
-      <template #content>
-        <p class="hint">Heuristic layout across all gifts and paper using straight cuts (strips across the paper, then along each strip). Leftover sheets are used before fresh rolls. It is never worse than cutting gifts one at a time, but it is not proven optimal.</p>
-        <Message v-if="!validPapers.length" severity="warn">Add at least one valid roll or leftover sheet to see a plan.</Message>
-        <Message v-else-if="!giftList.length" severity="warn">Add at least one valid gift to see a plan.</Message>
-        <template v-else-if="layout && baseline && remnants">
-          <Message v-if="layoutErrors.length" severity="error">Internal error: the layout failed validation. {{ layoutErrors.join('; ') }}</Message>
-
-          <div class="stats">
-            <div class="stat"><span class="stat-value">{{ area(layout.consumedAreaMm2) }} {{ unit }}²</span><span class="stat-label">paper used, {{ savedPct.toFixed(0) }}% less than cutting one at a time ({{ area(baseline.consumedAreaMm2) }})</span></div>
-            <div class="stat"><span class="stat-value">{{ utilization(layout).toFixed(0) }}%</span><span class="stat-label">of that paper ends up on gifts (one at a time: {{ utilization(baseline).toFixed(0) }}%)</span></div>
-            <div class="stat"><span class="stat-value">{{ keptPieces.count }} piece{{ keptPieces.count === 1 ? '' : 's' }}</span><span class="stat-label">worth keeping, {{ area(keptPieces.areaMm2) }} {{ unit }}²</span></div>
-            <div class="stat"><span class="stat-value">{{ area(remnants.wasteAreaMm2) }} {{ unit }}²</span><span class="stat-label">discarded as waste</span></div>
-          </div>
-
-          <DataTable :value="lines" size="small" striped-rows class="table">
-            <Column field="gift.name" header="Gift" />
-            <Column header="Placed"><template #body="{ data }">{{ data.placed }} of {{ data.gift.quantity }}</template></Column>
-            <Column :header="'Sheet(s), across × along (' + unit + ')'"><template #body="{ data }">{{ data.sheets.join('; ') || '—' }}</template></Column>
-            <Column header="Paper"><template #body="{ data }">{{ data.rollNames.join(', ') || '—' }}</template></Column>
-            <Column header="Status">
-              <template #body="{ data }">
-                <Tag v-if="!data.bad.length" severity="success" value="All placed" />
-                <Tag v-for="u in data.bad" :key="u.reason" severity="danger" :value="u.count + ' not placed: ' + reasonText[u.reason as UnplacedReason]" class="tag-gap" />
-              </template>
-            </Column>
-          </DataTable>
-
-          <Message v-if="purchase" severity="warn">
-            Not enough paper to wrap everything. Buying about <b>{{ d(purchase.lengthMm) }} {{ unit }}</b> more of
-            "{{ purchase.rollName }}" ({{ d(purchase.rollWidthMm) }} {{ unit }} wide) would cover the rest, using your current stock first.
-          </Message>
-
-          <DataTable :value="layout.rolls" size="small" striped-rows class="table">
-            <Column field="roll.name" header="Paper" />
-            <Column header="Type"><template #body="{ data }">{{ kindLabel(data.roll) }}</template></Column>
-            <Column header="Length used (optimized)"><template #body="{ data }">{{ d(data.usedLengthMm) }} {{ unit }}</template></Column>
-            <Column header="Length used (one at a time)"><template #body="{ index }">{{ d(baseline.rolls[index]!.usedLengthMm) }} {{ unit }}</template></Column>
-            <Column header="Length in stock"><template #body="{ index }">{{ d(validPapers[index]!.lengthMm) }} {{ unit }}</template></Column>
-          </DataTable>
-
-          <Button label="I made these cuts: update my paper and gifts" icon="pi pi-check" :disabled="placedTotal === 0 || layoutErrors.length > 0" @click="confirmCuts" />
-        </template>
-      </template>
-    </Card>
-
-    <Card v-if="layout && baseline && remnants && validPapers.length && giftList.length">
-      <template #title>Cutting diagram</template>
-      <template #content><CuttingDiagram :layout="layout" :gifts="giftList" :unit="state.unit" /></template>
-    </Card>
   </main>
 </template>
 
@@ -679,6 +789,11 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .page h1 { margin: 0 0 0.25rem; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .occasion-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
+.section-heading { margin: 1rem 0 0.25rem; font-size: 1rem; }
+.section-heading:first-child { margin-top: 0; }
+.occasion-pick { min-width: 14rem; }
+.inline-link { padding: 0; vertical-align: baseline; }
+.inputs .p-tabpanel { display: flex; flex-direction: column; gap: 1rem; }
 .dialog-heading { margin: 0.5rem 0; font-size: 1.05rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; align-items: end; margin-bottom: 0.75rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; }

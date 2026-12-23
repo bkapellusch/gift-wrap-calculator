@@ -8,8 +8,8 @@ export interface GiftRow {
   w: number | null
   h: number | null
   qty: number | null
-  /** Paper ids this gift may use. Empty means any paper. */
-  allowed: string[]
+  /** Who the gift is for. Free text, may be empty. */
+  giftee: string
   /** Lookup key the dimensions came from or belong to, such as "lego:75192-1". Empty for hand-entered gifts. */
   code: string
   /** Where the dimensions came from and how far to trust them. Shown under the row. */
@@ -54,6 +54,18 @@ export interface PaperRow {
   weigh: WeighNotes
 }
 
+/** The wrapping session: which gifts to wrap now, for what occasion, on which paper. */
+export interface Session {
+  /** Ids of the gifts picked for this session. */
+  giftIds: string[]
+  /** An occasion id, 'any' for paper of any occasion, or empty when not picked yet. */
+  occasion: string
+  /** The paper picked by hand, or empty to use the suggested one. */
+  paperId: string
+}
+
+export const emptySession = (): Session => ({ giftIds: [], occasion: '', paperId: '' })
+
 export interface AppState {
   version: 1
   unit: Unit
@@ -65,6 +77,7 @@ export interface AppState {
   minUsable: number | null
   gifts: GiftRow[]
   papers: PaperRow[]
+  session: Session
 }
 
 export const uid = (): string =>
@@ -72,6 +85,7 @@ export const uid = (): string =>
 
 export function defaultState(): AppState {
   const rollId = uid()
+  const giftId = uid()
   return {
     version: 1,
     unit: 'in',
@@ -80,7 +94,8 @@ export function defaultState(): AppState {
     seam: 1,
     margin: 0.5,
     minUsable: 6,
-    gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
+    gifts: [{ id: giftId, name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, giftee: '', code: '', note: '' }],
     papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', occasion: 'other', width: 30, length: 300, weigh: emptyWeigh() }],
+    session: { giftIds: [giftId], occasion: 'other', paperId: '' },
   }
 }
