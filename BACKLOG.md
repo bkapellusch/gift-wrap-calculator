@@ -41,19 +41,15 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [x] **3.7** Multi-roll optimization (done); buying is a suggestion of how much more of an existing roll to buy (M)
 
 ## Phase 4: Product lookup
-- [x] **4.1** Spike (see [docs/provider-research.md](docs/provider-research.md)): Brickset box dimensions confirmed with a real key (units very likely cm, unmeasured); Cloudflare blocks curl, so server access needs checking with Brickset; UPCitemdb has unstructured strings; BrickLink and Rebrickable not assessed. Still open: UPCitemdb terms (M)
+- [x] **4.1** Spike (see [docs/provider-research.md](docs/provider-research.md)): Brickset box dimensions confirmed with a real key (units very likely cm, unmeasured); Cloudflare blocks curl, so server access needs checking with Brickset; BrickLink and Rebrickable not assessed (M)
 - [x] **4.2** Provider abstraction interface (done: `src/lookup/types.ts`, empty provider list in `providers.ts`). Research says lookups need a small server-side proxy (hidden key, undocumented CORS, per-IP limits) (S)
 - [x] **4.3** LEGO set number lookup through a local server endpoint (`server/bricksetProxy.ts`, served by the Vite dev and preview servers) that holds the key. Verified end to end against the live API with set 75192-1. Only works under `npm run dev` or `npm run preview`; a deployed static site would need its own server (M)
-- [x] **4.4** UPC-A/EAN-13 entry, with check-digit validation (S)
-- **4.5** (mapper done, needs proxy) UPCitemdb general lookup (M)
 - [x] **4.6** Dimension provenance: store source and confidence, allow manual override (M)
 - [x] **4.7** Local cache of verified measurements (M)
 - [x] **4.8** Graceful fallback to manual entry on failure, missing data or rate limits (S)
 - [x] **4.9** Secure API credential handling: the key lives in `.env.local` (git-ignored) and is read only by the dev server; an optional key pasted in the page is kept in browser storage (S)
 
-## Phase 5: Scanning and mobile
-- [x] **5.1** Keyboard-wedge scanner support: the lookup box accepts typed or scanned digits and Enter. Untested with real hardware (S)
-- **5.2** Camera scanning with ZXing (M)
+## Phase 5: Mobile and printing
 - **5.3** Responsive and PWA layout, tested on a phone (M)
 - **5.4** Printable cut plan, with print output matching on-screen dimensions (M)
 - **5.5** A test or check that the printed and on-screen diagrams match the calculated cuts (S)
@@ -70,7 +66,7 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - Decide whether a user's inventory and cache are single-user and local, or whether accounts are needed.
 - Define the default seam overlap and margin values, based on the Phase 0 physical test.
 - Decide how to handle a gift that fits on a leftover sheet but is awkward to wrap.
-- Check provider licensing before caching or redistributing dimension data. Brickset and UPCitemdb caching terms are not stated in the docs read (UPCitemdb terms unread).
+- Check provider licensing before caching or redistributing dimension data. Brickset's caching terms are not stated in the docs read.
 
 ## Suggested first sprint
 0.1, 0.3, 1.1, 1.2, 1.3 and 1.4. That gives a tested engine core with no UI, plus the physical wrap test (0.4) in parallel to settle the default allowances.

@@ -18,13 +18,11 @@ Planning stage. The features below are requirements and proposals, not implement
 - Display a labeled, dimensioned cutting diagram and instructions for placing each box on its sheet.
 - Allow users to adjust dimensions and recalculate.
 
-## Product identification and barcode lookup
+## Product lookup
 
-- Enter UPC-A or EAN-13 codes manually, use a USB/Bluetooth keyboard-emulating barcode scanner, or scan with a phone camera.
 - Look up product names and **outer retail packaging dimensions**, not assembled product dimensions or shipping carton dimensions.
-- Support LEGO set number lookup as a first product-specific integration.
+- Look up LEGO sets by set number (implemented, using Brickset).
 - Investigate the [Brickset API](https://brickset.com/article/52664/api-version-3-documentation/) for LEGO packaging dimensions and [BrickLink](https://www.bricklink.com/) as a secondary source.
-- Investigate [UPCitemdb](https://www.upcitemdb.com/api) for general product identification.
 - Store the source and confidence of retrieved dimensions, allow manual corrections, and cache verified measurements locally.
 - Always support manual entry when lookup fails or packaging dimensions are missing.
 
@@ -59,7 +57,6 @@ The stack is a suggestion, not a finalized requirement.
 - Vue 3 and TypeScript: responsive, mobile-friendly UI/PWA.
 - TypeScript calculation and optimization engine in `src/engine`, running in the browser. A backend (e.g. ASP.NET Core) is optional and only needed if product lookup requires server-side API keys.
 - Inventory and settings are saved as versioned JSON in browser localStorage. The product dimension cache (Phase 4) may need IndexedDB or a backend.
-- ZXing: barcode decoding.
 - SVG: scaled cutting diagrams.
 - Google OR-Tools: optional optimization solver.
 
@@ -70,8 +67,8 @@ Keep the calculation and optimization engine independent of the UI and product l
 1. Manual box and roll entry, sheet-size calculations and unit tests.
 2. Multi-gift cutting optimizer with rotation, feasibility checks and visual diagrams.
 3. Multiple rolls, leftover sheets and persistent inventory.
-4. LEGO set lookup and UPC/EAN product lookup with manual fallback.
-5. Camera and external barcode scanning, mobile usability and printable cut plans.
+4. LEGO set number lookup with manual fallback.
+5. Mobile usability and printable cut plans.
 6. Advanced optimization, directional patterns and optional alternative wrapping techniques.
 
 ## Testing and acceptance criteria
