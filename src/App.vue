@@ -275,12 +275,9 @@ const kindOptions = [
   { label: 'Roll', value: 'roll' },
   { label: 'Leftover sheet', value: 'sheet' },
 ]
-const giftProblems = computed(() =>
-  state.gifts.flatMap((g, i) => (giftProblem(g) ? [`Gift ${i + 1}${g.name ? ` (${g.name})` : ''} is ignored: ${giftProblem(g)}.`] : [])),
-)
-const paperProblems = computed(() =>
-  state.papers.flatMap((p, i) => (paperProblem(p) ? [`Paper ${i + 1}${p.name ? ` (${p.name})` : ''} is ignored: ${paperProblem(p)}.`] : [])),
-)
+/** Rows that get a full-width line under them: a note about where the size came from, or why the row is ignored. */
+const giftExpanded = computed(() => Object.fromEntries(state.gifts.filter((g) => g.note || giftProblem(g)).map((g) => [g.id, true])))
+const paperExpanded = computed(() => Object.fromEntries(state.papers.filter((p) => paperProblem(p)).map((p) => [p.id, true])))
 
 /** Round down in the display unit so a recorded leftover is never bigger than the real one. */
 const displayDown = (mm: number) => Math.floor(fromMm(mm, state.unit) * 100 + 1e-6) / 100
@@ -406,12 +403,11 @@ function resetAll() {
         <Message v-if="lookupInput.trim() && !lookupCodeOk" severity="secondary" size="small">LEGO set numbers look like 75192 or 75192-1.</Message>
         <Message v-if="lookupMessage" severity="info" size="small" role="status">{{ lookupMessage }}</Message>
 
-        <DataTable :value="state.gifts" data-key="id" size="small" striped-rows class="table">
+        <DataTable :value="state.gifts" data-key="id" :expanded-rows="giftExpanded" size="small" striped-rows class="table">
           <template #empty>No gifts yet. Add one below, or look one up by LEGO set number.</template>
           <Column header="Name" style="min-width: 11rem">
             <template #body="{ data }">
               <InputText v-model="data.name" aria-label="Gift name" fluid />
-              <small v-if="data.note" class="hint">{{ data.note }}</small>
             </template>
           </Column>
           <Column header="Length">
@@ -424,7 +420,7 @@ function resetAll() {
             <template #body="{ data }"><InputNumber v-model="data.h" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Height" /></template>
           </Column>
           <Column header="Qty">
-            <template #body="{ data }"><InputNumber v-model="data.qty" :min="1" :max-fraction-digits="0" :use-grouping="false" input-class="num" aria-label="Quantity" /></template>
+            <template #body="{ data }"><InputNumber v-model="data.qty" :min="1" :max-fraction-digits="0" :use-grouping="false" class="qty" aria-label="Quantity" /></template>
           </Column>
           <Column header="Paper" style="min-width: 11rem">
             <template #body="{ data }">
@@ -433,14 +429,19 @@ function resetAll() {
           </Column>
           <Column header="">
             <template #body="{ data, index }">
-              <div class="actions">
+              <div class="actions nowrap">
                 <Button v-if="data.code" label="Remember" icon="pi pi-bookmark" size="small" severity="secondary" :disabled="!!giftProblem(data)" title="Save this box size for the code" @click="rememberGift(data)" />
                 <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove gift" @click="state.gifts.splice(index, 1)" />
               </div>
             </template>
           </Column>
+          <template #expansion="{ data }">
+            <div class="row-note">
+              <span v-if="data.note" class="hint">{{ data.note }}</span>
+              <Message v-if="giftProblem(data)" severity="warn" size="small">This gift is ignored: {{ giftProblem(data) }}.</Message>
+            </div>
+          </template>
         </DataTable>
-        <Message v-for="(m, i) in giftProblems" :key="'gp' + i" severity="warn" size="small">{{ m }}</Message>
         <Button label="Add gift" icon="pi pi-plus" severity="secondary" @click="addGift" />
       </template>
     </Card>
@@ -448,7 +449,7 @@ function resetAll() {
     <Card>
       <template #title>Paper in stock</template>
       <template #content>
-        <DataTable :value="state.papers" data-key="id" size="small" striped-rows class="table">
+        <DataTable :value="state.papers" data-key="id" :expanded-rows="paperExpanded" size="small" striped-rows class="table">
           <template #empty>No paper yet. Add a roll or a leftover sheet below.</template>
           <Column header="Name" style="min-width: 10rem">
             <template #body="{ data }"><InputText v-model="data.name" aria-label="Paper name" fluid /></template>
@@ -471,8 +472,12 @@ function resetAll() {
           <Column header="">
             <template #body="{ data }"><Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove paper" @click="removePaper(data.id)" /></template>
           </Column>
+          <template #expansion="{ data }">
+            <div class="row-note">
+              <Message severity="warn" size="small">This paper is ignored: {{ paperProblem(data) }}.</Message>
+            </div>
+          </template>
         </DataTable>
-        <Message v-for="(m, i) in paperProblems" :key="'pp' + i" severity="warn" size="small">{{ m }}</Message>
         <div class="actions">
           <Button label="Add roll" icon="pi pi-plus" severity="secondary" @click="addPaper('roll')" />
           <Button label="Add leftover sheet" icon="pi pi-plus" severity="secondary" @click="addPaper('sheet')" />
@@ -553,9 +558,13 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .hint { color: var(--p-text-muted-color, #666); font-size: 0.9rem; margin: 0.25rem 0 0.5rem; }
 /* Top-align cells so a note under one input does not push that input out of line with the rest of the row. */
 .table td { vertical-align: top; }
-.table .p-inputnumber { width: 6rem; }
+.table .p-inputnumber { width: 5.5rem; }
+.table .p-inputnumber.qty { width: 4rem; }
 .table .p-inputnumber-input { width: 100%; }
-.table small.hint { display: block; margin: 0.35rem 0 0; }
+.actions.nowrap { flex-wrap: nowrap; }
+.row-note { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.1rem 0.25rem; }
+.row-note .hint { margin: 0; }
+.row-note .p-message { margin: 0; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
 .stat { background: var(--p-surface-50, #fafafa); border: 1px solid var(--p-content-border-color, #ddd); border-radius: var(--p-content-border-radius, 8px); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .stat-value { font-size: 1.35rem; font-weight: 700; }
