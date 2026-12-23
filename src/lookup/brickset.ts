@@ -9,7 +9,7 @@ export const BRICKSET_PROXY_URL = '/api/brickset/getSets'
  * (Brickset sends no CORS headers), so this talks to the app's own server, which
  * forwards the request. A key typed into the page is sent along only as a
  * fallback for when the server has none in its environment.
- * Brickset cannot search by barcode, so only set numbers are supported.
+ * Only set numbers are supported.
  */
 export function createBricksetProvider(
   getKey: () => string,
@@ -19,7 +19,6 @@ export function createBricksetProvider(
     id: 'brickset',
     supports: (kind) => kind === 'lego',
     async lookup(key): Promise<ProviderResult> {
-      if (key.kind !== 'lego') return { status: 'not-found' }
       const apiKey = getKey().trim()
 
       let res: Response

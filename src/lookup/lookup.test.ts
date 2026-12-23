@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyCache, getProduct, parseCache, putProduct, loadCache, saveCache, CACHE_KEY } from './cache'
-import { gtinValid, parseLookupInput, upcOf } from './codes'
+import { parseLookupInput } from './codes'
 import { lookupProduct } from './lookup'
 import { createBricksetProvider } from './brickset'
-import { bricksetSetToResult, parseDimensionString, upcitemdbItemToResult } from './mappers'
+import { bricksetSetToResult } from './mappers'
 import type { Dimensions, Product, ProductProvider, ProviderResult } from './types'
 
 const dims: Dimensions = { lengthMm: 300, widthMm: 200, heightMm: 100 }
@@ -17,7 +17,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   userVerified: false,
   ...over,
 })
-const fake = (id: ProductProvider['id'], result: ProviderResult | Error, kinds = ['barcode', 'lego']): ProductProvider => ({
+const fake = (id: ProductProvider['id'], result: ProviderResult | Error, kinds = ['lego']): ProductProvider => ({
   id,
   supports: (k) => kinds.includes(k),
   lookup: async () => {
@@ -26,39 +26,16 @@ const fake = (id: ProductProvider['id'], result: ProviderResult | Error, kinds =
   },
 })
 
-describe('barcode codes', () => {
-  it('validates real check digits', () => {
-    expect(gtinValid('4006381333931')).toBe(true) // EAN-13
-    expect(gtinValid('036000291452')).toBe(true) // UPC-A
-    expect(gtinValid('4006381333932')).toBe(false)
-    expect(gtinValid('036000291453')).toBe(false)
-    expect(gtinValid('abc')).toBe(false)
-    expect(gtinValid('12345')).toBe(false)
-  })
-
-  it('parses UPC-A and EAN-13 into one EAN-13 key', () => {
-    const upc = parseLookupInput('0 36000 29145 2')
-    const ean = parseLookupInput('0036000291452')
-    expect(upc).toEqual(ean)
-    expect(upc).toMatchObject({ ok: true, key: { kind: 'barcode', ean13: '0036000291452', cacheKey: 'gtin:0036000291452' } })
-    expect(upcOf('0036000291452')).toBe('036000291452')
-    expect(upcOf('4006381333931')).toBeUndefined()
-  })
-
-  it('rejects a mistyped barcode', () => {
-    expect(parseLookupInput('4006381333932')).toMatchObject({ ok: false })
-    expect((parseLookupInput('4006381333932') as { message: string }).message).toMatch(/check digit/)
-  })
-
-  it('parses LEGO set numbers, defaulting the variant to 1', () => {
-    expect(parseLookupInput('75192')).toMatchObject({ ok: true, key: { kind: 'lego', setNumber: '75192-1' } })
+describe('set number input', () => {
+  it('reads LEGO set numbers, defaulting the variant to 1', () => {
+    expect(parseLookupInput('75192')).toMatchObject({ ok: true, key: { kind: 'lego', setNumber: '75192-1', cacheKey: 'lego:75192-1' } })
     expect(parseLookupInput(' 75192-2 ')).toMatchObject({ ok: true, key: { kind: 'lego', setNumber: '75192-2' } })
   })
 
   it('explains what is accepted for anything else', () => {
-    for (const bad of ['', '   ', 'hello', '12', '12345678', '12345678901234'])
+    for (const bad of ['', '   ', 'hello', '12', '12345678', '75192-', '75192-123', '../x'])
       expect(parseLookupInput(bad), bad).toMatchObject({ ok: false })
-    expect((parseLookupInput('12345678') as { message: string }).message).toMatch(/EAN-8/)
+    expect((parseLookupInput('hello') as { message: string }).message).toMatch(/set number/)
   })
 })
 
@@ -134,7 +111,7 @@ describe('lookupProduct', () => {
 
   it('skips providers that do not support the kind, and tries the next on not-found', async () => {
     const r = await lookupProduct('75192', {
-      providers: [fake('upcitemdb', found(dims), ['barcode']), fake('bricklink', { status: 'not-found' }), fake('brickset', found(dims))],
+      providers: [fake('bricklink', { status: 'not-found' }, []), fake('bricklink', { status: 'not-found' }), fake('brickset', found(dims))],
       cache: emptyCache(),
     })
     expect(r.outcome).toMatchObject({ status: 'found', product: { source: 'brickset' } })
@@ -198,25 +175,6 @@ describe('mappers', () => {
     expect(bricksetSetToResult({ name: 'X' })).toMatchObject({ status: 'found' })
     expect(bricksetSetToResult(null)).toEqual({ status: 'not-found' })
   })
-
-  it('parses dimension strings only when a unit is written', () => {
-    expect(parseDimensionString('9.4 x 7.2 x 1.9 inches')).toMatchObject({ lengthMm: expect.closeTo(238.76, 1) })
-    expect(parseDimensionString('12" x 8" x 4"')).toMatchObject({ heightMm: expect.closeTo(101.6, 1) })
-    expect(parseDimensionString('30 cm × 20 cm × 10 cm')).toEqual({ lengthMm: 300, widthMm: 200, heightMm: 100 })
-    expect(parseDimensionString('300 x 200 x 100 mm')).toEqual({ lengthMm: 300, widthMm: 200, heightMm: 100 })
-    expect(parseDimensionString('9 x 7 x 2')).toBeUndefined()
-    expect(parseDimensionString('9 in x 7 cm x 2 in')).toBeUndefined()
-    expect(parseDimensionString('big')).toBeUndefined()
-    expect(parseDimensionString('')).toBeUndefined()
-  })
-
-  it('marks UPCitemdb sizes as low confidence', () => {
-    const r = upcitemdbItemToResult({ title: 'Toy', dimension: '10 x 8 x 4 in' })
-    expect(r).toMatchObject({ status: 'found', name: 'Toy', confidence: 'low' })
-    expect((r as { dims?: Dimensions }).dims).toBeDefined()
-    expect((upcitemdbItemToResult({ title: 'Toy', dimension: '' }) as { dims?: Dimensions }).dims).toBeUndefined()
-    expect(upcitemdbItemToResult({})).toEqual({ status: 'not-found' })
-  })
 })
 
 describe('real Brickset response (75192-1, captured 2026-12-22)', () => {
@@ -229,7 +187,6 @@ describe('real Brickset response (75192-1, captured 2026-12-22)', () => {
     packagingType: 'Box',
     dimensions: { height: 46.0, width: 53.3, depth: 38.5 },
     modelDimensions: { dimension1: 21.0, dimension2: 84.0, dimension3: 56.0 },
-    barcode: { EAN: '5702015869935', UPC: '673419267656' },
   }
 
   it('maps the box size and ignores the built-model size', () => {
@@ -237,12 +194,6 @@ describe('real Brickset response (75192-1, captured 2026-12-22)', () => {
     expect(r.status).toBe('found')
     expect(r.name).toBe('Millennium Falcon (75192-1)')
     expect([r.dims.lengthMm, r.dims.widthMm, r.dims.heightMm].map((v) => Math.round(v)).sort()).toEqual([385, 460, 533])
-  })
-
-  it('has barcodes that pass our check digit test and map to the same EAN-13 key', () => {
-    expect(gtinValid(set.barcode.EAN)).toBe(true)
-    expect(gtinValid(set.barcode.UPC)).toBe(true)
-    expect(parseLookupInput(set.barcode.UPC)).toEqual(parseLookupInput(`0${set.barcode.UPC}`))
   })
 })
 
@@ -252,9 +203,8 @@ describe('createBricksetProvider', () => {
   const set = { name: 'Millennium Falcon', number: '75192', numberVariant: 1, dimensions: { height: 46, width: 53.3, depth: 38.5 } }
   const make = (f: typeof fetch, k = '') => createBricksetProvider(() => k, f)
 
-  it('only supports LEGO set numbers', () => {
+  it('supports LEGO set numbers', () => {
     expect(make(reply({})).supports('lego')).toBe(true)
-    expect(make(reply({})).supports('barcode')).toBe(false)
   })
 
   it('posts JSON to the app server, not to Brickset, and maps the result', async () => {

@@ -32,7 +32,7 @@ const lookupInput = ref('')
 const lookupBusy = ref(false)
 const lookupMessage = ref('')
 const lookupMissCode = ref('') // set when a blank gift can be added for a code that was not found
-const sourceLabel: Record<Source, string> = { manual: 'entered by you', brickset: 'Brickset', upcitemdb: 'UPCitemdb', bricklink: 'BrickLink' }
+const sourceLabel: Record<Source, string> = { manual: 'entered by you', brickset: 'Brickset', bricklink: 'BrickLink' }
 const confidenceHint: Record<Confidence, string> = {
   verified: 'confirmed against the box',
   high: 'high confidence',
@@ -80,10 +80,7 @@ async function runLookup() {
         return
       case 'not-found':
         lookupMissCode.value = outcome.key.cacheKey
-        lookupMessage.value =
-          outcome.key.kind === 'barcode'
-            ? 'No size saved for that barcode. Barcode lookup for other products is not connected yet, and Brickset cannot search by barcode. Enter the dimensions by hand, then use "Remember" to save them for next time. For LEGO, type the set number instead.'
-            : 'Brickset has no set with that number. Check the number, or enter the dimensions by hand.'
+        lookupMessage.value = 'Brickset has no set with that number. Check the number, or enter the dimensions by hand.'
     }
   } finally {
     lookupBusy.value = false
@@ -339,8 +336,8 @@ function resetAll() {
 
     <h2>Gifts</h2>
     <form class="lookup" @submit.prevent="runLookup">
-      <label>Add by barcode or LEGO set number
-        <input v-model="lookupInput" placeholder="e.g. 75192 or 036000291452" />
+      <label>Add by LEGO set number
+        <input v-model="lookupInput" placeholder="e.g. 75192 or 75192-1" />
       </label>
       <button type="submit" :disabled="lookupBusy || !lookupInput.trim()">{{ lookupBusy ? 'Looking up…' : 'Look up' }}</button>
       <button v-if="lookupMissCode" type="button" @click="addBlankForCode">Add a blank gift for this code</button>
@@ -352,7 +349,7 @@ function resetAll() {
       <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
       <p v-if="!keySaved" class="err">Could not save the key to this browser.</p>
     </details>
-    <p v-if="lookupInput.trim() && !lookupCodeOk" class="hint">Barcodes are 12 or 13 digits; LEGO set numbers look like 75192-1.</p>
+    <p v-if="lookupInput.trim() && !lookupCodeOk" class="hint">LEGO set numbers look like 75192 or 75192-1.</p>
     <p v-if="lookupMessage" class="hint" role="status">{{ lookupMessage }}</p>
     <table>
       <thead><tr><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th>Qty</th><th>Paper</th><th></th></tr></thead>

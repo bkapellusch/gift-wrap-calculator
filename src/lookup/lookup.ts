@@ -18,7 +18,7 @@ export interface LookupResult {
 }
 
 /**
- * Look a barcode or LEGO set number up: cache first, then each provider in order.
+ * Look a LEGO set number up: cache first, then each provider in order.
  * Never throws; every failure becomes an outcome the UI can show, and manual
  * entry is always still possible. Only results with usable dimensions are cached.
  */

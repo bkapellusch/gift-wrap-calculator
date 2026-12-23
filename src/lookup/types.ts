@@ -1,5 +1,5 @@
 /** Where a measurement came from. */
-export type Source = 'manual' | 'brickset' | 'upcitemdb' | 'bricklink'
+export type Source = 'manual' | 'brickset' | 'bricklink'
 
 /**
  * How far to trust it. 'verified' means a person checked it against the real box.
@@ -15,7 +15,7 @@ export interface Dimensions {
 }
 
 export interface Product {
-  /** Cache key, for example "gtin:0036000291452" or "lego:75192-1". */
+  /** Cache key, for example "lego:75192-1". */
   key: string
   name: string
   dims: Dimensions
@@ -28,7 +28,6 @@ export interface Product {
 }
 
 export type LookupKey =
-  | { kind: 'barcode'; ean13: string; cacheKey: string }
   | { kind: 'lego'; setNumber: string; cacheKey: string }
 
 export type ProviderResult =
