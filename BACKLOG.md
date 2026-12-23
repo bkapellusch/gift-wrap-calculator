@@ -39,6 +39,7 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [x] **3.5** Per-gift paper restriction (S)
 - [x] **3.6** "Confirm actual cuts" flow that updates inventory and creates new leftovers (M)
 - [x] **3.7** Multi-roll optimization (done); buying is a suggestion of how much more of an existing roll to buy (M)
+- [x] **3.8** Estimate a roll's remaining length by weighing a sample, the empty core and the roll (`src/engine/weigh.ts`, `WeighRoll.vue`). Gives a worst-case range; remembers the sample and core per roll. Not yet checked against a real roll (M)
 
 ## Phase 4: Product lookup
 - [x] **4.1** Spike (see [docs/provider-research.md](docs/provider-research.md)): Brickset box dimensions confirmed with a real key (units very likely cm, unmeasured); Cloudflare blocks curl, so server access needs checking with Brickset; BrickLink and Rebrickable not assessed (M)
