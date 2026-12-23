@@ -9,6 +9,11 @@ import { applyLayout, layoutRemnants } from './engine/remnants'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
 import { uid, type GiftRow, type PaperRow } from './model'
+import { loadCache, putProduct, saveCache } from './lookup/cache'
+import { parseLookupInput } from './lookup/codes'
+import { lookupProduct } from './lookup/lookup'
+import { buildProviders, loadBricksetKey, saveBricksetKey } from './lookup/providers'
+import type { Confidence, Source } from './lookup/types'
 import { loadState, saveState } from './storage'
 
 const state = reactive(loadState())
@@ -16,6 +21,99 @@ const saveOk = ref(true)
 watch(state, () => (saveOk.value = saveState(state)), { deep: true })
 
 const unit = computed(() => state.unit)
+
+// Product lookup: cache of dimensions found or confirmed earlier.
+const productCache = ref(loadCache())
+const bricksetKey = ref(loadBricksetKey())
+const keySaved = ref(true)
+watch(bricksetKey, (k) => (keySaved.value = saveBricksetKey(k)))
+const providers = buildProviders(() => bricksetKey.value)
+const lookupInput = ref('')
+const lookupBusy = ref(false)
+const lookupMessage = ref('')
+const lookupMissCode = ref('') // set when a blank gift can be added for a code that was not found
+const sourceLabel: Record<Source, string> = { manual: 'entered by you', brickset: 'Brickset', upcitemdb: 'UPCitemdb', bricklink: 'BrickLink' }
+const confidenceHint: Record<Confidence, string> = {
+  verified: 'confirmed against the box',
+  high: 'high confidence',
+  medium: 'medium confidence: check against the box',
+  low: 'low confidence: check against the box',
+}
+const dispDim = (mm: number) => Math.round(fromMm(mm, state.unit) * 100) / 100
+
+async function runLookup() {
+  lookupMissCode.value = ''
+  lookupBusy.value = true
+  try {
+    const productCacheBefore = productCache.value
+    const { outcome, cache } = await lookupProduct(lookupInput.value, { providers, cache: productCacheBefore })
+    productCache.value = cache
+    if (cache !== productCacheBefore) saveCache(cache)
+    switch (outcome.status) {
+      case 'invalid-input':
+        lookupMessage.value = outcome.message
+        return
+      case 'found': {
+        const p = outcome.product
+        state.gifts.push({
+          id: uid(),
+          name: p.name,
+          l: dispDim(p.dims.lengthMm),
+          w: dispDim(p.dims.widthMm),
+          h: dispDim(p.dims.heightMm),
+          qty: 1,
+          allowed: [],
+          code: p.key,
+          note: `Box size from ${sourceLabel[p.source]}${outcome.fromCache ? ' (saved earlier)' : ''}, ${confidenceHint[p.confidence]}.`,
+        })
+        lookupMessage.value = `Added "${p.name}". Measure the real box if you can.`
+        lookupInput.value = ''
+        return
+      }
+      case 'no-dimensions':
+        lookupMissCode.value = outcome.key.cacheKey
+        lookupMessage.value = `Found "${outcome.name}" but no box size. Enter the dimensions by hand.`
+        return
+      case 'unavailable':
+        lookupMissCode.value = outcome.key.cacheKey
+        lookupMessage.value = `Lookup is unavailable right now (${outcome.messages.join('; ')}). Enter the dimensions by hand.`
+        return
+      case 'not-found':
+        lookupMissCode.value = outcome.key.cacheKey
+        lookupMessage.value =
+          outcome.key.kind === 'barcode'
+            ? 'No size saved for that barcode. Barcode lookup for other products is not connected yet, and Brickset cannot search by barcode. Enter the dimensions by hand, then use "Remember" to save them for next time. For LEGO, type the set number instead.'
+            : 'Brickset has no set with that number. Check the number, or enter the dimensions by hand.'
+    }
+  } finally {
+    lookupBusy.value = false
+  }
+}
+
+function addBlankForCode() {
+  state.gifts.push({ id: uid(), name: '', l: null, w: null, h: null, qty: 1, allowed: [], code: lookupMissCode.value, note: 'Box size not found: enter it by hand.' })
+  lookupMissCode.value = ''
+  lookupMessage.value = ''
+  lookupInput.value = ''
+}
+
+/** Save a gift's hand-entered box size so the same code fills in next time. */
+function rememberGift(g: GiftRow) {
+  if (giftProblem(g) || !g.code) return
+  productCache.value = putProduct(productCache.value, {
+    key: g.code,
+    name: g.name.trim() || g.code,
+    dims: { lengthMm: toMm(g.l!, state.unit), widthMm: toMm(g.w!, state.unit), heightMm: toMm(g.h!, state.unit) },
+    source: 'manual',
+    confidence: 'verified',
+    retrievedAt: new Date().toISOString(),
+    userVerified: true,
+  })
+  saveCache(productCache.value)
+  g.note = 'Saved by you: this size will fill in next time.'
+}
+
+const lookupCodeOk = computed(() => parseLookupInput(lookupInput.value).ok)
 
 // Keep what the user typed meaning the same physical size when the unit changes.
 watch(
@@ -143,7 +241,7 @@ const keptPieces = computed(() => {
 const kindLabel = (p: Roll) => (p.kind === 'sheet' ? 'leftover sheet' : 'roll')
 
 const addGift = () =>
-  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, allowed: [] })
+  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, allowed: [], code: '', note: '' })
 const addPaper = (kind: 'roll' | 'sheet') =>
   state.papers.push({
     id: uid(),
@@ -240,6 +338,22 @@ function resetAll() {
     <p v-if="!saveOk" class="err">Could not save to this browser. Your changes will be lost when you close the page.</p>
 
     <h2>Gifts</h2>
+    <form class="lookup" @submit.prevent="runLookup">
+      <label>Add by barcode or LEGO set number
+        <input v-model="lookupInput" placeholder="e.g. 75192 or 036000291452" />
+      </label>
+      <button type="submit" :disabled="lookupBusy || !lookupInput.trim()">{{ lookupBusy ? 'Looking up…' : 'Look up' }}</button>
+      <button v-if="lookupMissCode" type="button" @click="addBlankForCode">Add a blank gift for this code</button>
+    </form>
+    <details>
+      <summary>Lookup settings{{ bricksetKey ? '' : ' (a Brickset API key is needed for LEGO sets)' }}</summary>
+      <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
+      <label>Or paste a key here <input v-model="bricksetKey" type="password" autocomplete="off" size="24" /></label>
+      <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
+      <p v-if="!keySaved" class="err">Could not save the key to this browser.</p>
+    </details>
+    <p v-if="lookupInput.trim() && !lookupCodeOk" class="hint">Barcodes are 12 or 13 digits; LEGO set numbers look like 75192-1.</p>
+    <p v-if="lookupMessage" class="hint" role="status">{{ lookupMessage }}</p>
     <table>
       <thead><tr><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th>Qty</th><th>Paper</th><th></th></tr></thead>
       <tbody>
@@ -261,8 +375,12 @@ function resetAll() {
                 <span class="hint">None ticked means any paper.</span>
               </details>
             </td>
-            <td><button @click="state.gifts.splice(i, 1)">Remove</button></td>
+            <td>
+              <button v-if="g.code" :disabled="!!giftProblem(g)" title="Save this box size for the code" @click="rememberGift(g)">Remember</button>
+              <button @click="state.gifts.splice(i, 1)">Remove</button>
+            </td>
           </tr>
+          <tr v-if="g.note"><td colspan="7" class="hint">{{ g.note }}</td></tr>
           <tr v-if="giftProblem(g)"><td colspan="7" class="err">Row {{ i + 1 }} is ignored: {{ giftProblem(g) }}.</td></tr>
         </template>
       </tbody>
@@ -362,6 +480,7 @@ button { margin-right: 0.5rem; }
 .ok { color: #1b7a3a; }
 .hint { color: #666; font-size: 0.9rem; }
 .danger { color: #b00020; }
+.lookup { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-bottom: 0.5rem; }
 .pick summary { cursor: pointer; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick .opt { display: block; }
 </style>
