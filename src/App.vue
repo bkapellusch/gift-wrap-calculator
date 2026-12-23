@@ -1,4 +1,17 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
+import Card from 'primevue/card'
+import Checkbox from 'primevue/checkbox'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import MultiSelect from 'primevue/multiselect'
+import Panel from 'primevue/panel'
+import Password from 'primevue/password'
+import Select from 'primevue/select'
+import Tag from 'primevue/tag'
 import { computed, reactive, ref, watch } from 'vue'
 import CuttingDiagram from './CuttingDiagram.vue'
 import { baselineLayout, validateLayout, type Layout } from './engine/layout'
@@ -253,13 +266,20 @@ function removePaper(id: string) {
   state.papers = state.papers.filter((p) => p.id !== id)
   for (const g of state.gifts) g.allowed = g.allowed.filter((a) => a !== id)
 }
-function toggleAllowed(g: GiftRow, id: string) {
-  g.allowed = g.allowed.includes(id) ? g.allowed.filter((a) => a !== id) : [...g.allowed, id]
-}
-const allowedSummary = (g: GiftRow) => {
-  const names = state.papers.filter((p) => g.allowed.includes(p.id)).map((p, i) => p.name.trim() || `Paper ${i + 1}`)
-  return names.length ? names.join(', ') : 'Any paper'
-}
+const unitOptions = [
+  { label: 'inches', value: 'in' },
+  { label: 'centimeters', value: 'cm' },
+]
+const kindOptions = [
+  { label: 'Roll', value: 'roll' },
+  { label: 'Leftover sheet', value: 'sheet' },
+]
+const giftProblems = computed(() =>
+  state.gifts.flatMap((g, i) => (giftProblem(g) ? [`Gift ${i + 1}${g.name ? ` (${g.name})` : ''} is ignored: ${giftProblem(g)}.`] : [])),
+)
+const paperProblems = computed(() =>
+  state.papers.flatMap((p, i) => (paperProblem(p) ? [`Paper ${i + 1}${p.name ? ` (${p.name})` : ''} is ignored: ${paperProblem(p)}.`] : [])),
+)
 
 /** Round down in the display unit so a recorded leftover is never bigger than the real one. */
 const displayDown = (mm: number) => Math.floor(fromMm(mm, state.unit) * 100 + 1e-6) / 100
@@ -318,166 +338,215 @@ function resetAll() {
 </script>
 
 <template>
-  <main>
-    <h1>Gift Wrap Calculator</h1>
+  <main class="page">
+    <header>
+      <h1>Gift Wrap Calculator</h1>
+      <p class="hint">Work out how much wrapping paper a pile of gifts needs, and where to cut it. Your gifts and paper are saved in this browser.</p>
+    </header>
 
-    <section class="bar">
-      <label>Units
-        <select v-model="state.unit"><option value="in">inches</option><option value="cm">centimeters</option></select>
-      </label>
-      <label>Seam overlap <input v-model.number="state.seam" type="number" min="0" step="any" /> {{ unit }}</label>
-      <label>End margin <input v-model.number="state.margin" type="number" min="0" step="any" /> {{ unit }}</label>
-      <label>Keep leftovers at least <input v-model.number="state.minUsable" type="number" min="0" step="any" /> {{ unit }} on each side</label>
-      <label><input v-model="state.allowRotation" type="checkbox" /> Allow sheet rotation</label>
-    </section>
-    <p v-if="!settingsOk" class="err">Seam overlap, end margin and minimum leftover size must be zero or more.</p>
-    <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test. Your gifts and paper are saved in this browser.</p>
-    <p v-if="!saveOk" class="err">Could not save to this browser. Your changes will be lost when you close the page.</p>
+    <Card>
+      <template #title>Settings</template>
+      <template #content>
+        <div class="grid">
+          <div class="field">
+            <label for="unit">Units</label>
+            <Select v-model="state.unit" input-id="unit" :options="unitOptions" option-label="label" option-value="value" fluid />
+          </div>
+          <div class="field">
+            <label for="seam">Seam overlap</label>
+            <InputNumber v-model="state.seam" input-id="seam" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+          </div>
+          <div class="field">
+            <label for="margin">End margin</label>
+            <InputNumber v-model="state.margin" input-id="margin" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+          </div>
+          <div class="field">
+            <label for="minUsable">Keep leftovers at least</label>
+            <InputNumber v-model="state.minUsable" input-id="minUsable" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+          </div>
+          <div class="field check">
+            <Checkbox v-model="state.allowRotation" input-id="rotate" binary />
+            <label for="rotate">Allow sheet rotation</label>
+          </div>
+        </div>
+        <Message v-if="!settingsOk" severity="error" size="small">Seam overlap, end margin and minimum leftover size must be zero or more.</Message>
+        <Message v-if="!saveOk" severity="error" size="small">Could not save to this browser. Your changes will be lost when you close the page.</Message>
+        <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test.</p>
+      </template>
+    </Card>
 
-    <h2>Gifts</h2>
-    <form class="lookup" @submit.prevent="runLookup">
-      <label>Add by LEGO set number
-        <input v-model="lookupInput" placeholder="e.g. 75192 or 75192-1" />
-      </label>
-      <button type="submit" :disabled="lookupBusy || !lookupInput.trim()">{{ lookupBusy ? 'Looking up…' : 'Look up' }}</button>
-      <button v-if="lookupMissCode" type="button" @click="addBlankForCode">Add a blank gift for this code</button>
-    </form>
-    <details>
-      <summary>Lookup settings{{ bricksetKey ? '' : ' (a Brickset API key is needed for LEGO sets)' }}</summary>
-      <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
-      <label>Or paste a key here <input v-model="bricksetKey" type="password" autocomplete="off" size="24" /></label>
-      <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
-      <p v-if="!keySaved" class="err">Could not save the key to this browser.</p>
-    </details>
-    <p v-if="lookupInput.trim() && !lookupCodeOk" class="hint">LEGO set numbers look like 75192 or 75192-1.</p>
-    <p v-if="lookupMessage" class="hint" role="status">{{ lookupMessage }}</p>
-    <table>
-      <thead><tr><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th>Qty</th><th>Paper</th><th></th></tr></thead>
-      <tbody>
-        <template v-for="(g, i) in state.gifts" :key="g.id">
-          <tr>
-            <td><input v-model="g.name" /></td>
-            <td><input v-model.number="g.l" type="number" min="0" step="any" /></td>
-            <td><input v-model.number="g.w" type="number" min="0" step="any" /></td>
-            <td><input v-model.number="g.h" type="number" min="0" step="any" /></td>
-            <td><input v-model.number="g.qty" type="number" min="1" step="1" /></td>
-            <td>
-              <details class="pick">
-                <summary>{{ allowedSummary(g) }}</summary>
-                <label v-for="p in state.papers" :key="p.id" class="opt">
-                  <input type="checkbox" :checked="g.allowed.includes(p.id)" @change="toggleAllowed(g, p.id)" />
-                  {{ p.name || 'Unnamed' }}
-                </label>
-                <span v-if="!state.papers.length" class="hint">No paper yet.</span>
-                <span class="hint">None ticked means any paper.</span>
-              </details>
-            </td>
-            <td>
-              <button v-if="g.code" :disabled="!!giftProblem(g)" title="Save this box size for the code" @click="rememberGift(g)">Remember</button>
-              <button @click="state.gifts.splice(i, 1)">Remove</button>
-            </td>
-          </tr>
-          <tr v-if="g.note"><td colspan="7" class="hint">{{ g.note }}</td></tr>
-          <tr v-if="giftProblem(g)"><td colspan="7" class="err">Row {{ i + 1 }} is ignored: {{ giftProblem(g) }}.</td></tr>
+    <Card>
+      <template #title>Gifts</template>
+      <template #content>
+        <form class="lookup" @submit.prevent="runLookup">
+          <div class="field grow">
+            <label for="lookup">Add by LEGO set number</label>
+            <InputText id="lookup" v-model="lookupInput" placeholder="e.g. 75192 or 75192-1" fluid />
+          </div>
+          <Button type="submit" :label="lookupBusy ? 'Looking up…' : 'Look up'" icon="pi pi-search" :loading="lookupBusy" :disabled="!lookupInput.trim()" />
+          <Button v-if="lookupMissCode" type="button" label="Add a blank gift for this code" severity="secondary" @click="addBlankForCode" />
+        </form>
+        <Message v-if="lookupInput.trim() && !lookupCodeOk" severity="secondary" size="small">LEGO set numbers look like 75192 or 75192-1.</Message>
+        <Message v-if="lookupMessage" severity="info" size="small" role="status">{{ lookupMessage }}</Message>
+        <Panel :header="'Lookup settings' + (bricksetKey ? '' : ' (a Brickset API key is needed for LEGO sets)')" toggleable collapsed class="settings-panel">
+          <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
+          <div class="field">
+            <label for="bskey">Or paste a key here</label>
+            <Password v-model="bricksetKey" input-id="bskey" :feedback="false" toggle-mask autocomplete="off" />
+          </div>
+          <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
+          <Message v-if="!keySaved" severity="error" size="small">Could not save the key to this browser.</Message>
+        </Panel>
+
+        <DataTable :value="state.gifts" data-key="id" size="small" striped-rows class="table">
+          <template #empty>No gifts yet. Add one below, or look one up by LEGO set number.</template>
+          <Column header="Name" style="min-width: 11rem">
+            <template #body="{ data }">
+              <InputText v-model="data.name" aria-label="Gift name" fluid />
+              <small v-if="data.note" class="hint">{{ data.note }}</small>
+            </template>
+          </Column>
+          <Column header="Length">
+            <template #body="{ data }"><InputNumber v-model="data.l" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Length" /></template>
+          </Column>
+          <Column header="Width">
+            <template #body="{ data }"><InputNumber v-model="data.w" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Width" /></template>
+          </Column>
+          <Column header="Height">
+            <template #body="{ data }"><InputNumber v-model="data.h" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Height" /></template>
+          </Column>
+          <Column header="Qty">
+            <template #body="{ data }"><InputNumber v-model="data.qty" :min="1" :max-fraction-digits="0" :use-grouping="false" input-class="num" aria-label="Quantity" /></template>
+          </Column>
+          <Column header="Paper" style="min-width: 11rem">
+            <template #body="{ data }">
+              <MultiSelect v-model="data.allowed" :options="state.papers" option-label="name" option-value="id" placeholder="Any paper" display="comma" :show-toggle-all="false" aria-label="Allowed paper" fluid />
+            </template>
+          </Column>
+          <Column header="">
+            <template #body="{ data, index }">
+              <div class="actions">
+                <Button v-if="data.code" label="Remember" icon="pi pi-bookmark" size="small" severity="secondary" :disabled="!!giftProblem(data)" title="Save this box size for the code" @click="rememberGift(data)" />
+                <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove gift" @click="state.gifts.splice(index, 1)" />
+              </div>
+            </template>
+          </Column>
+        </DataTable>
+        <Message v-for="(m, i) in giftProblems" :key="'gp' + i" severity="warn" size="small">{{ m }}</Message>
+        <Button label="Add gift" icon="pi pi-plus" severity="secondary" @click="addGift" />
+      </template>
+    </Card>
+
+    <Card>
+      <template #title>Paper in stock</template>
+      <template #content>
+        <DataTable :value="state.papers" data-key="id" size="small" striped-rows class="table">
+          <template #empty>No paper yet. Add a roll or a leftover sheet below.</template>
+          <Column header="Name" style="min-width: 10rem">
+            <template #body="{ data }"><InputText v-model="data.name" aria-label="Paper name" fluid /></template>
+          </Column>
+          <Column header="Type" style="min-width: 10rem">
+            <template #body="{ data }"><Select v-model="data.kind" :options="kindOptions" option-label="label" option-value="value" aria-label="Type" fluid /></template>
+          </Column>
+          <Column header="Width">
+            <template #body="{ data }"><InputNumber v-model="data.width" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Width" /></template>
+          </Column>
+          <Column header="Length">
+            <template #body="{ data }"><InputNumber v-model="data.length" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Length" /></template>
+          </Column>
+          <Column header="Pattern">
+            <template #body="{ data }"><InputText v-model="data.pattern" placeholder="optional" aria-label="Pattern" fluid /></template>
+          </Column>
+          <Column header="Directional">
+            <template #body="{ data }"><Checkbox v-model="data.directional" binary aria-label="Directional pattern: never rotated" /></template>
+          </Column>
+          <Column header="">
+            <template #body="{ data }"><Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove paper" @click="removePaper(data.id)" /></template>
+          </Column>
+        </DataTable>
+        <Message v-for="(m, i) in paperProblems" :key="'pp' + i" severity="warn" size="small">{{ m }}</Message>
+        <div class="actions">
+          <Button label="Add roll" icon="pi pi-plus" severity="secondary" @click="addPaper('roll')" />
+          <Button label="Add leftover sheet" icon="pi pi-plus" severity="secondary" @click="addPaper('sheet')" />
+          <Button label="Clear everything" icon="pi pi-times" severity="danger" text @click="resetAll" />
+        </div>
+      </template>
+    </Card>
+
+    <Card>
+      <template #title>Results</template>
+      <template #content>
+        <p class="hint">Heuristic layout across all gifts and paper using straight cuts (strips across the paper, then along each strip). Leftover sheets are used before fresh rolls. It is never worse than cutting gifts one at a time, but it is not proven optimal.</p>
+        <Message v-if="!validPapers.length" severity="warn">Add at least one valid roll or leftover sheet to see a plan.</Message>
+        <Message v-else-if="!giftList.length" severity="warn">Add at least one valid gift to see a plan.</Message>
+        <template v-else-if="layout && baseline && remnants">
+          <Message v-if="layoutErrors.length" severity="error">Internal error: the layout failed validation. {{ layoutErrors.join('; ') }}</Message>
+
+          <div class="stats">
+            <div class="stat"><span class="stat-value">{{ area(layout.consumedAreaMm2) }} {{ unit }}²</span><span class="stat-label">paper used, {{ savedPct.toFixed(0) }}% less than cutting one at a time ({{ area(baseline.consumedAreaMm2) }})</span></div>
+            <div class="stat"><span class="stat-value">{{ utilization(layout).toFixed(0) }}%</span><span class="stat-label">of that paper ends up on gifts (one at a time: {{ utilization(baseline).toFixed(0) }}%)</span></div>
+            <div class="stat"><span class="stat-value">{{ keptPieces.count }} piece{{ keptPieces.count === 1 ? '' : 's' }}</span><span class="stat-label">worth keeping, {{ area(keptPieces.areaMm2) }} {{ unit }}²</span></div>
+            <div class="stat"><span class="stat-value">{{ area(remnants.wasteAreaMm2) }} {{ unit }}²</span><span class="stat-label">discarded as waste</span></div>
+          </div>
+
+          <DataTable :value="lines" size="small" striped-rows class="table">
+            <Column field="gift.name" header="Gift" />
+            <Column header="Placed"><template #body="{ data }">{{ data.placed }} of {{ data.gift.quantity }}</template></Column>
+            <Column :header="'Sheet(s), across × along (' + unit + ')'"><template #body="{ data }">{{ data.sheets.join('; ') || '—' }}</template></Column>
+            <Column header="Paper"><template #body="{ data }">{{ data.rollNames.join(', ') || '—' }}</template></Column>
+            <Column header="Status">
+              <template #body="{ data }">
+                <Tag v-if="!data.bad.length" severity="success" value="All placed" />
+                <Tag v-for="u in data.bad" :key="u.reason" severity="danger" :value="u.count + ' not placed: ' + reasonText[u.reason as UnplacedReason]" class="tag-gap" />
+              </template>
+            </Column>
+          </DataTable>
+
+          <Message v-if="purchase" severity="warn">
+            Not enough paper to wrap everything. Buying about <b>{{ d(purchase.lengthMm) }} {{ unit }}</b> more of
+            "{{ purchase.rollName }}" ({{ d(purchase.rollWidthMm) }} {{ unit }} wide) would cover the rest, using your current stock first.
+          </Message>
+
+          <DataTable :value="layout.rolls" size="small" striped-rows class="table">
+            <Column field="roll.name" header="Paper" />
+            <Column header="Type"><template #body="{ data }">{{ kindLabel(data.roll) }}</template></Column>
+            <Column header="Length used (optimized)"><template #body="{ data }">{{ d(data.usedLengthMm) }} {{ unit }}</template></Column>
+            <Column header="Length used (one at a time)"><template #body="{ index }">{{ d(baseline.rolls[index]!.usedLengthMm) }} {{ unit }}</template></Column>
+            <Column header="Length in stock"><template #body="{ index }">{{ d(validPapers[index]!.lengthMm) }} {{ unit }}</template></Column>
+          </DataTable>
+
+          <Button label="I made these cuts: update my paper and gifts" icon="pi pi-check" :disabled="placedTotal === 0 || layoutErrors.length > 0" @click="confirmCuts" />
         </template>
-      </tbody>
-    </table>
-    <button @click="addGift">Add gift</button>
+      </template>
+    </Card>
 
-    <h2>Paper in stock</h2>
-    <table>
-      <thead><tr><th>Name</th><th>Type</th><th>Width</th><th>Length</th><th>Pattern</th><th title="Directional patterns are never rotated">Directional</th><th></th></tr></thead>
-      <tbody>
-        <template v-for="(p, i) in state.papers" :key="p.id">
-          <tr>
-            <td><input v-model="p.name" /></td>
-            <td><select v-model="p.kind"><option value="roll">Roll</option><option value="sheet">Leftover sheet</option></select></td>
-            <td><input v-model.number="p.width" type="number" min="0" step="any" /></td>
-            <td><input v-model.number="p.length" type="number" min="0" step="any" /></td>
-            <td><input v-model="p.pattern" placeholder="optional" /></td>
-            <td><input v-model="p.directional" type="checkbox" /></td>
-            <td><button @click="removePaper(p.id)">Remove</button></td>
-          </tr>
-          <tr v-if="paperProblem(p)"><td colspan="7" class="err">Row {{ i + 1 }} is ignored: {{ paperProblem(p) }}.</td></tr>
-        </template>
-      </tbody>
-    </table>
-    <button @click="addPaper('roll')">Add roll</button>
-    <button @click="addPaper('sheet')">Add leftover sheet</button>
-    <button class="danger" @click="resetAll">Clear everything</button>
-
-    <h2>Results</h2>
-    <p class="hint">Heuristic layout across all gifts and paper using straight cuts (strips across the paper, then along each strip). Leftover sheets are used before fresh rolls. It is never worse than cutting gifts one at a time, but it is not proven optimal.</p>
-    <p v-if="!validPapers.length" class="err">Add at least one valid roll or leftover sheet to see a plan.</p>
-    <p v-else-if="!giftList.length" class="err">Add at least one valid gift to see a plan.</p>
-    <template v-else-if="layout && baseline && remnants">
-      <p v-if="layoutErrors.length" class="err">Internal error: the layout failed validation. {{ layoutErrors.join('; ') }}</p>
-      <table>
-        <thead><tr><th>Gift</th><th>Placed</th><th>Sheet(s), across × along ({{ unit }})</th><th>Paper</th><th>Status</th></tr></thead>
-        <tbody>
-          <tr v-for="(l, i) in lines" :key="i">
-            <td>{{ l.gift.name }}</td>
-            <td>{{ l.placed }} of {{ l.gift.quantity }}</td>
-            <td>{{ l.sheets.join('; ') || '—' }}</td>
-            <td>{{ l.rollNames.join(', ') || '—' }}</td>
-            <td>
-              <span v-if="!l.bad.length" class="ok">All placed</span>
-              <span v-for="u in l.bad" :key="u.reason" class="err">{{ u.count }} not placed: {{ reasonText[u.reason] }}. </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <p v-if="purchase" class="warn">
-        Not enough paper to wrap everything. Buying about <b>{{ d(purchase.lengthMm) }} {{ unit }}</b> more of
-        "{{ purchase.rollName }}" ({{ d(purchase.rollWidthMm) }} {{ unit }} wide) would cover the rest, using your current stock first.
-      </p>
-      <table>
-        <thead><tr><th>Paper</th><th>Type</th><th>Length used (optimized)</th><th>Length used (one-at-a-time)</th><th>Length in stock</th></tr></thead>
-        <tbody>
-          <tr v-for="(r, i) in layout.rolls" :key="r.roll.id">
-            <td>{{ r.roll.name }}</td>
-            <td>{{ kindLabel(r.roll) }}</td>
-            <td>{{ d(r.usedLengthMm) }} {{ unit }}</td>
-            <td>{{ d(baseline.rolls[i]!.usedLengthMm) }} {{ unit }}</td>
-            <td>{{ d(validPapers[i]!.lengthMm) }} {{ unit }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>
-        Paper consumed: <b>{{ area(layout.consumedAreaMm2) }}</b> {{ unit }}²
-        (one-at-a-time: {{ area(baseline.consumedAreaMm2) }}; saved <b>{{ savedPct.toFixed(0) }}%</b>)
-        · utilization <b>{{ utilization(layout).toFixed(0) }}%</b>
-        (one-at-a-time {{ utilization(baseline).toFixed(0) }}%)
-      </p>
-      <p>
-        Leftovers worth keeping: <b>{{ keptPieces.count }}</b> new piece{{ keptPieces.count === 1 ? '' : 's' }}
-        ({{ area(keptPieces.areaMm2) }} {{ unit }}²) · discarded as waste: <b>{{ area(remnants.wasteAreaMm2) }}</b> {{ unit }}²
-      </p>
-      <p>
-        <button :disabled="placedTotal === 0 || layoutErrors.length > 0" @click="confirmCuts">
-          I made these cuts: update my paper and gifts
-        </button>
-      </p>
-      <h2>Cutting diagram</h2>
-      <CuttingDiagram :layout="layout" :gifts="giftList" :unit="state.unit" />
-    </template>
+    <Card v-if="layout && baseline && remnants && validPapers.length && giftList.length">
+      <template #title>Cutting diagram</template>
+      <template #content><CuttingDiagram :layout="layout" :gifts="giftList" :unit="state.unit" /></template>
+    </Card>
   </main>
 </template>
 
 <style>
-body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; color: #222; }
-main { max-width: 900px; margin: 0 auto; padding: 1rem; }
-.bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
-th, td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid #ddd; }
-input[type='number'] { width: 5rem; }
-button { margin-right: 0.5rem; }
-.err { color: #b00020; }
-.warn { color: #8a5a00; background: #fff6e0; padding: 0.5rem; border-radius: 4px; }
-.ok { color: #1b7a3a; }
-.hint { color: #666; font-size: 0.9rem; }
-.danger { color: #b00020; }
-.lookup { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-bottom: 0.5rem; }
-.pick summary { cursor: pointer; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pick .opt { display: block; }
+body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text-color, #222); font-family: system-ui, sans-serif; }
+.page { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: flex; flex-direction: column; gap: 1rem; }
+.page h1 { margin: 0 0 0.25rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; align-items: end; margin-bottom: 0.75rem; }
+.field { display: flex; flex-direction: column; gap: 0.35rem; }
+.field label { font-weight: 600; font-size: 0.9rem; }
+.field.check { flex-direction: row; align-items: center; gap: 0.5rem; }
+.field.check label { font-weight: 400; }
+.field.grow { flex: 1 1 14rem; }
+.lookup { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
+.settings-panel { margin: 0.75rem 0; }
+.table { margin: 0.5rem 0 0.75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.hint { color: var(--p-text-muted-color, #666); font-size: 0.9rem; margin: 0.25rem 0 0.5rem; }
+.p-inputnumber-input.num, input.num { width: 6.5rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+.stat { background: var(--p-surface-50, #fafafa); border: 1px solid var(--p-content-border-color, #ddd); border-radius: var(--p-content-border-radius, 8px); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.stat-value { font-size: 1.35rem; font-weight: 700; }
+.stat-label { color: var(--p-text-muted-color, #666); font-size: 0.85rem; }
+.tag-gap { margin: 0 0.25rem 0.25rem 0; }
+.p-message { margin: 0.5rem 0; }
 </style>
