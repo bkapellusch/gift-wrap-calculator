@@ -10,7 +10,7 @@ describe('App', () => {
   it('renders the default gift on the default roll with a plan and a diagram', async () => {
     const html = await renderToString(createSSRApp(App).use(PrimeVue))
     expect(html).toContain('Gift Wrap Calculator')
-    expect(html).toContain('All placed')
+    expect(html).toContain('>Placed<')
     expect(html).toContain('Cutting diagram for Roll 1')
     expect(html).toContain('I made these cuts')
     expect(html).not.toContain('Internal error')
@@ -27,9 +27,9 @@ describe('App row notes', () => {
   it('shows a gift note and an ignored-row warning on their own full-width lines under the row', async () => {
     const state = defaultState()
     state.gifts = [
-      { id: 'a', name: 'Sentry', l: 2.4, w: 10.31, h: 7.52, qty: 1, giftee: '', code: 'lego:75000-1', note: 'Box size from Brickset, medium confidence.' },
-      { id: 'b', name: 'Broken', l: null, w: 5, h: 5, qty: 1, giftee: '', code: '', note: '' },
-      { id: 'c', name: 'Plain', l: 5, w: 5, h: 5, qty: 1, giftee: '', code: '', note: '' },
+      { id: 'a', name: 'Sentry', l: 2.4, w: 10.31, h: 7.52, giftee: '', code: 'lego:75000-1', note: 'Box size from Brickset, medium confidence.' },
+      { id: 'b', name: 'Broken', l: null, w: 5, h: 5, giftee: '', code: '', note: '' },
+      { id: 'c', name: 'Plain', l: 5, w: 5, h: 5, giftee: '', code: '', note: '' },
     ]
     const store = { getItem: () => serializeState(state), setItem: () => undefined }
     vi.stubGlobal('localStorage', store)
@@ -58,8 +58,8 @@ describe('App session', () => {
   const base = () => {
     const s = defaultState()
     s.gifts = [
-      { id: 'g1', name: 'Book', l: 12, w: 8, h: 4, qty: 1, giftee: 'Grandma', code: '', note: '' },
-      { id: 'g2', name: 'Puzzle', l: 10, w: 10, h: 3, qty: 1, giftee: 'Sam', code: '', note: '' },
+      { id: 'g1', name: 'Book', l: 12, w: 8, h: 4, giftee: 'Grandma', code: '', note: '' },
+      { id: 'g2', name: 'Puzzle', l: 10, w: 10, h: 3, giftee: 'Sam', code: '', note: '' },
     ]
     const roll = s.papers[0]!
     s.papers = [
@@ -79,7 +79,7 @@ describe('App session', () => {
     // The tag sits in the Nearly done row, before the Fresh roll row.
     expect(html.lastIndexOf('Nearly done', suggestedAt)).toBeGreaterThan(html.lastIndexOf('Fresh roll', suggestedAt))
     expect(html).not.toContain('Balloons</td>') // other occasions are not offered
-    expect(html).toContain('All placed')
+    expect(html).toContain('>Placed<')
     expect(html).toContain('Cutting diagram for Nearly done')
     expect(html).toContain('Grandma')
     expect(html).not.toContain('Internal error')

@@ -6,6 +6,9 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback)
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/** A saved quantity above this is treated as junk rather than turned into that many rows. */
+const MAX_COPIES = 100
+
 const positive = (v: unknown): number | null => {
   const n = num(v)
   return n !== null && n > 0 ? n : null
@@ -67,24 +70,32 @@ export function parseState(text: string | null): AppState | null {
   const ids = new Set(papers.map((p) => p.id))
   if (ids.size !== papers.length) return null // duplicate ids would corrupt references
 
-  const gifts: GiftRow[] = (Array.isArray(raw.gifts) ? raw.gifts : []).filter(isObj).map((g) => ({
-    id: str(g.id) || uid(),
-    name: str(g.name),
-    l: num(g.l),
-    w: num(g.w),
-    h: num(g.h),
-    qty: num(g.qty),
-    giftee: str(g.giftee),
-    code: str(g.code),
-    note: str(g.note),
-  }))
-  const giftIds = new Set(gifts.map((g) => g.id))
+  // Gifts used to carry a quantity. One saved with a quantity of n becomes n rows:
+  // the first keeps its id, and the copies stand in for it wherever it was picked.
+  const copiesOf = new Map<string, string[]>()
+  const gifts: GiftRow[] = (Array.isArray(raw.gifts) ? raw.gifts : []).filter(isObj).flatMap((g) => {
+    const row: GiftRow = {
+      id: str(g.id) || uid(),
+      name: str(g.name),
+      l: num(g.l),
+      w: num(g.w),
+      h: num(g.h),
+      giftee: str(g.giftee),
+      code: str(g.code),
+      note: str(g.note),
+    }
+    const qty = num(g.qty)
+    const n = qty !== null && Number.isInteger(qty) && qty > 1 ? Math.min(qty, MAX_COPIES) : 1
+    const rows = Array.from({ length: n }, (_, i) => (i === 0 ? row : { ...row, id: uid() }))
+    copiesOf.set(row.id, rows.map((r) => r.id))
+    return rows
+  })
 
   // A session only keeps what still exists.
   const rs = isObj(raw.session) ? raw.session : {}
   const session: Session = {
     ...emptySession(),
-    giftIds: [...new Set((Array.isArray(rs.giftIds) ? rs.giftIds : []).filter((x): x is string => typeof x === 'string' && giftIds.has(x)))],
+    giftIds: [...new Set((Array.isArray(rs.giftIds) ? rs.giftIds : []).flatMap((x) => (typeof x === 'string' ? (copiesOf.get(x) ?? []) : [])))],
     occasion: rs.occasion === 'any' || (typeof rs.occasion === 'string' && occasionIds.has(rs.occasion)) ? (rs.occasion as string) : '',
     paperId: typeof rs.paperId === 'string' && ids.has(rs.paperId) ? rs.paperId : '',
   }

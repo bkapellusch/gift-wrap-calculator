@@ -122,7 +122,6 @@ async function runLookup() {
           l: dispDim(p.dims.lengthMm),
           w: dispDim(p.dims.widthMm),
           h: dispDim(p.dims.heightMm),
-          qty: 1,
           giftee: '',
           code: p.key,
           note: `Box size from ${sourceLabel[p.source]}${outcome.fromCache ? ' (saved earlier)' : ''}, ${confidenceHint[p.confidence]}.`,
@@ -149,7 +148,7 @@ async function runLookup() {
 }
 
 function addBlankForCode() {
-  state.gifts.push({ id: uid(), name: '', l: null, w: null, h: null, qty: 1, giftee: '', code: lookupMissCode.value, note: 'Box size not found: enter it by hand.' })
+  state.gifts.push({ id: uid(), name: '', l: null, w: null, h: null, giftee: '', code: lookupMissCode.value, note: 'Box size not found: enter it by hand.' })
   lookupMissCode.value = ''
   lookupMessage.value = ''
   lookupInput.value = ''
@@ -186,12 +185,7 @@ watch(
 
 const pos = (v: number | null): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
 
-const giftProblem = (g: GiftRow) =>
-  !pos(g.l) || !pos(g.w) || !pos(g.h)
-    ? 'needs length, width and height above zero'
-    : !(Number.isInteger(g.qty) && (g.qty as number) >= 1)
-      ? 'quantity must be a whole number, 1 or more'
-      : ''
+const giftProblem = (g: GiftRow) => (!pos(g.l) || !pos(g.w) || !pos(g.h) ? 'needs length, width and height above zero' : '')
 const paperProblem = (p: PaperRow) =>
   !pos(p.width) || !pos(p.length) ? 'needs width and length above zero' : ''
 
@@ -244,7 +238,7 @@ const validGifts = computed(() =>
       row,
       gift: {
         name: giftName(row),
-        quantity: row.qty as number,
+        quantity: 1,
         box: { lengthMm: toMm(row.l!, state.unit), widthMm: toMm(row.w!, state.unit), heightMm: toMm(row.h!, state.unit) },
       } as Gift,
     })),
@@ -349,7 +343,7 @@ const keptPieces = computed(() => {
 const kindLabel = (p: Roll) => (p.kind === 'sheet' ? 'leftover sheet' : 'roll')
 
 const addGift = () =>
-  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, giftee: '', code: '', note: '' })
+  state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, giftee: '', code: '', note: '' })
 /** Which paper the inventory table shows. */
 const paperFilter = ref('all') // 'all', 'none' (no occasion), or an occasion id
 const shownPapers = computed(() =>
@@ -449,14 +443,8 @@ function confirmCuts() {
     })
   }
 
-  const wrapped = new Map<GiftRow, number>()
-  for (const rl of l.rolls)
-    for (const p of rl.placements) {
-      const row = validGifts.value[p.giftIndex]!.row
-      wrapped.set(row, (wrapped.get(row) ?? 0) + 1)
-    }
-  for (const [row, n] of wrapped) row.qty = (row.qty as number) - n
-  state.gifts = state.gifts.filter((g) => g.qty !== 0)
+  const wrapped = new Set(l.rolls.flatMap((rl) => rl.placements.map((p) => validGifts.value[p.giftIndex]!.row.id)))
+  state.gifts = state.gifts.filter((g) => !wrapped.has(g.id))
 }
 
 /** Take a weight-based length for the roll being weighed, and remember its sample and core. */
@@ -566,10 +554,9 @@ function resetAll() {
           <Column header="Gift" field="name" sortable><template #body="{ data }">{{ giftName(data) }}</template></Column>
           <Column header="Giftee" field="giftee" sortable><template #body="{ data }">{{ data.giftee.trim() || '—' }}</template></Column>
           <Column :header="'Size, L × W × H (' + unit + ')'"><template #body="{ data }">{{ [data.l, data.w, data.h].map((v) => v ?? '?').join(' × ') }}</template></Column>
-          <Column header="Qty" field="qty" />
         </DataTable>
         <Message v-if="incompletePicks.length" severity="warn" size="small">
-          Left out until their size and quantity are filled in on the Gifts tab: {{ incompletePicks.map(giftName).join(', ') }}.
+          Left out until their size is filled in on the Gifts tab: {{ incompletePicks.map(giftName).join(', ') }}.
         </Message>
 
         <h3 class="section-heading">2. Occasion</h3>
@@ -629,13 +616,12 @@ function resetAll() {
           <DataTable :value="lines" size="small" striped-rows class="table">
             <Column field="gift.name" header="Gift" />
             <Column header="Giftee"><template #body="{ data }">{{ data.giftee || '—' }}</template></Column>
-            <Column header="Placed"><template #body="{ data }">{{ data.placed }} of {{ data.gift.quantity }}</template></Column>
             <Column :header="'Sheet(s), across × along (' + unit + ')'"><template #body="{ data }">{{ data.sheets.join('; ') || '—' }}</template></Column>
             <Column header="Paper"><template #body="{ data }">{{ data.rollNames.join(', ') || '—' }}</template></Column>
             <Column header="Status">
               <template #body="{ data }">
-                <Tag v-if="!data.bad.length" severity="success" value="All placed" />
-                <Tag v-for="u in data.bad" :key="u.reason" severity="danger" :value="u.count + ' not placed: ' + reasonText[u.reason as UnplacedReason]" class="tag-gap" />
+                <Tag v-if="!data.bad.length" severity="success" value="Placed" />
+                <Tag v-for="u in data.bad" :key="u.reason" severity="danger" :value="'Not placed: ' + reasonText[u.reason as UnplacedReason]" class="tag-gap" />
               </template>
             </Column>
           </DataTable>
@@ -698,9 +684,6 @@ function resetAll() {
           </Column>
           <Column header="Height">
             <template #body="{ data }"><InputNumber v-model="data.h" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Height" /></template>
-          </Column>
-          <Column header="Qty">
-            <template #body="{ data }"><InputNumber v-model="data.qty" :min="1" :max-fraction-digits="0" :use-grouping="false" class="qty" aria-label="Quantity" /></template>
           </Column>
           <Column header="">
             <template #body="{ data, index }">
@@ -808,7 +791,6 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 /* Top-align cells so a note under one input does not push that input out of line with the rest of the row. */
 .table td { vertical-align: top; }
 .table .p-inputnumber { width: 5.5rem; }
-.table .p-inputnumber.qty { width: 4rem; }
 .table .p-inputnumber-input { width: 100%; }
 .actions.nowrap { flex-wrap: nowrap; }
 .row-note { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.1rem 0.25rem; }

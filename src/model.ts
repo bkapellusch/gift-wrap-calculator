@@ -1,13 +1,12 @@
 import type { Unit } from './engine/units'
 
-/** One gift row as typed, in the display unit. Null means not filled in yet. */
+/** One gift as typed, in the display unit. Null means not filled in yet. Two of the same thing are two rows. */
 export interface GiftRow {
   id: string
   name: string
   l: number | null
   w: number | null
   h: number | null
-  qty: number | null
   /** Who the gift is for. Free text, may be empty. */
   giftee: string
   /** Lookup key the dimensions came from or belong to, such as "lego:75192-1". Empty for hand-entered gifts. */
@@ -94,7 +93,7 @@ export function defaultState(): AppState {
     seam: 1,
     margin: 0.5,
     minUsable: 6,
-    gifts: [{ id: giftId, name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, giftee: '', code: '', note: '' }],
+    gifts: [{ id: giftId, name: 'Gift 1', l: 12, w: 8, h: 4, giftee: '', code: '', note: '' }],
     papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', occasion: 'other', width: 30, length: 300, weigh: emptyWeigh() }],
     session: { giftIds: [giftId], occasion: 'other', paperId: '' },
   }

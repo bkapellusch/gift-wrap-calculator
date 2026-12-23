@@ -39,7 +39,7 @@ describe('storage', () => {
     expect(s.papers).toEqual([
       { id: 'a', name: '', kind: 'roll', occasion: '', width: null, length: 100, weigh: emptyWeigh() },
     ])
-    expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, giftee: '' })
+    expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, giftee: '' })
   })
 
   it('keeps valid weighing notes and drops invalid ones', () => {
@@ -146,5 +146,28 @@ describe('paper occasions', () => {
     // A paper pointing at an occasion that is not in the list is left unfiled.
     expect(s.papers.map((p) => p.occasion)).toEqual(['x1', ''])
     expect(parseState(JSON.stringify({ version: 1, gifts: [], papers: [], occasions: [] }))!.occasions).toEqual([])
+  })
+})
+
+describe('gifts saved with a quantity', () => {
+  it('become one row per gift, and stay picked in the session', () => {
+    const s = parseState(
+      JSON.stringify({
+        version: 1,
+        papers: [],
+        gifts: [
+          { id: 'g', name: 'Socks', l: 5, w: 4, h: 1, qty: 3, giftee: 'Sam' },
+          { id: 'h', name: 'Mug', qty: 1 },
+          { id: 'j', name: 'Odd', qty: 2.5 },
+        ],
+        session: { giftIds: ['g'] },
+      }),
+    )!
+    expect(s.gifts.map((g) => g.name)).toEqual(['Socks', 'Socks', 'Socks', 'Mug', 'Odd'])
+    expect(s.gifts[0]!.id).toBe('g')
+    expect(new Set(s.gifts.map((g) => g.id)).size).toBe(5)
+    expect(s.gifts.slice(0, 3).every((g) => g.giftee === 'Sam' && g.l === 5)).toBe(true)
+    expect(s.gifts[0]).not.toHaveProperty('qty')
+    expect(s.session.giftIds).toEqual(s.gifts.slice(0, 3).map((g) => g.id))
   })
 })

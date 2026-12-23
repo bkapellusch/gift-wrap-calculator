@@ -9,7 +9,22 @@ const props = defineProps<{ layout: Layout; gifts: Gift[]; unit: Unit }>()
 
 const f = (mm: number) => fromMm(mm, props.unit).toFixed(2).replace(/\.?0+$/, '')
 const color = (gi: number) => `hsl(${(gi * 47) % 360} 65% 78%)`
-const label = (p: Placement) => `${props.gifts[p.giftIndex]?.name ?? '?'} #${p.unit + 1}`
+/** Where each gift's boxes start among all boxes with the same name, and how many share that name. */
+const numbering = computed(() => {
+  const seen = new Map<string, number>()
+  const start = props.gifts.map((g) => {
+    const n = seen.get(g.name) ?? 0
+    seen.set(g.name, n + g.quantity)
+    return n
+  })
+  return { start, total: (name: string) => seen.get(name) ?? 0 }
+})
+/** A gift's name, numbered only when more than one box has that name. */
+const label = (p: Placement) => {
+  const name = props.gifts[p.giftIndex]?.name ?? '?'
+  const { start, total } = numbering.value
+  return total(name) > 1 ? `${name} #${(start[p.giftIndex] ?? 0) + p.unit + 1}` : name
+}
 
 /** Text that shrinks to fit the box it sits in. */
 const fit = (text: string, w: number, h: number, base: number) =>

@@ -30,6 +30,19 @@ describe('CuttingDiagram', () => {
     expect(html).toContain('25, 50 in from the left edge')
   })
 
+  it('numbers separate gifts that share a name, and leaves a unique name unnumbered', async () => {
+    const box = { lengthMm: toMm(5, 'in'), widthMm: toMm(4, 'in'), heightMm: toMm(1, 'in') }
+    const html = await render([
+      { name: 'Socks', quantity: 1, box },
+      { name: 'Mug', quantity: 1, box },
+      { name: 'Socks', quantity: 1, box },
+    ])
+    expect(html).toContain('Socks #1')
+    expect(html).toContain('Socks #2')
+    expect(html).toContain('>Mug<')
+    expect(html).not.toContain('Mug #')
+  })
+
   it('skips rolls that have no sheets', async () => {
     const html = await render(gifts, [roll, { ...roll, id: 'spare', name: 'Spare' }])
     expect(html).not.toContain('Cutting diagram for Spare')
