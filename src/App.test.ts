@@ -16,6 +16,7 @@ describe('App', () => {
     expect(html).not.toContain('Internal error')
     expect(html).toContain('aria-label="Settings"') // the gear that opens the settings dialog
     expect(html).not.toContain('Seam overlap') // settings stay hidden until opened
+    expect(html).toContain('aria-label="Estimate length by weight"') // each roll gets a weigh button
   })
 })
 

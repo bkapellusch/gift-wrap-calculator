@@ -21,7 +21,8 @@ import { suggestPurchase } from './engine/purchase'
 import { applyLayout, layoutRemnants } from './engine/remnants'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
-import { uid, type GiftRow, type PaperRow } from './model'
+import WeighRoll from './WeighRoll.vue'
+import { emptyWeigh, uid, type GiftRow, type PaperRow, type WeighNotes } from './model'
 import { loadCache, putProduct, saveCache } from './lookup/cache'
 import { parseLookupInput } from './lookup/codes'
 import { lookupProduct } from './lookup/lookup'
@@ -35,6 +36,7 @@ watch(state, () => (saveOk.value = saveState(state)), { deep: true })
 
 const unit = computed(() => state.unit)
 const showSettings = ref(false)
+const weighing = ref<PaperRow | null>(null)
 
 // Product lookup: cache of dimensions found or confirmed earlier.
 const productCache = ref(loadCache())
@@ -262,6 +264,7 @@ const addPaper = (kind: 'roll' | 'sheet') =>
     directional: false,
     width: null,
     length: null,
+    weigh: emptyWeigh(),
   })
 function removePaper(id: string) {
   state.papers = state.papers.filter((p) => p.id !== id)
@@ -315,6 +318,7 @@ function confirmCuts() {
       directional: !!p.directional,
       width: displayDown(p.widthMm),
       length: displayDown(p.lengthMm),
+      weigh: emptyWeigh(),
     })
   }
 
@@ -326,6 +330,16 @@ function confirmCuts() {
     }
   for (const [row, n] of wrapped) row.qty = (row.qty as number) - n
   state.gifts = state.gifts.filter((g) => g.qty !== 0)
+}
+
+/** Take a weight-based length for the roll being weighed, and remember its sample and core. */
+function applyWeighed(lengthMm: number, notes: WeighNotes, cautious: boolean) {
+  const row = weighing.value
+  if (!row) return
+  const v = fromMm(lengthMm, state.unit)
+  row.length = cautious ? Math.floor(v * 10) / 10 : Math.round(v * 10) / 10
+  row.weigh = notes
+  weighing.value = null
 }
 
 function resetAll() {
@@ -350,6 +364,8 @@ function resetAll() {
       <Button label="Open settings" text size="small" @click="showSettings = true" />
     </Message>
     <Message v-if="!saveOk" severity="error" size="small">Could not save to this browser. Your changes will be lost when you close the page.</Message>
+
+    <WeighRoll :paper="weighing" :unit="state.unit" @close="weighing = null" @apply="applyWeighed" />
 
     <Dialog v-model:visible="showSettings" modal dismissable-mask header="Settings" :style="{ width: '34rem' }" :breakpoints="{ '640px': '95vw' }">
       <h3 class="dialog-heading">Wrapping</h3>
@@ -470,7 +486,12 @@ function resetAll() {
             <template #body="{ data }"><Checkbox v-model="data.directional" binary aria-label="Directional pattern: never rotated" /></template>
           </Column>
           <Column header="">
-            <template #body="{ data }"><Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove paper" @click="removePaper(data.id)" /></template>
+            <template #body="{ data }">
+              <div class="actions nowrap">
+                <Button v-if="data.kind === 'roll'" icon="pi pi-calculator" severity="secondary" text rounded aria-label="Estimate length by weight" title="Estimate the length left by weighing the roll" @click="weighing = data" />
+                <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Remove paper" @click="removePaper(data.id)" />
+              </div>
+            </template>
           </Column>
           <template #expansion="{ data }">
             <div class="row-note">
