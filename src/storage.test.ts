@@ -11,7 +11,7 @@ describe('storage', () => {
   it('round-trips state', () => {
     const s = defaultState()
     s.gifts[0]!.allowed = [s.papers[0]!.id]
-    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', category: 'christmas', pattern: 'stars', directional: true, width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
+    s.papers.push({ id: 'p2', name: 'Scrap', kind: 'sheet', category: 'christmas', width: 10, length: 12, weigh: { sampleWidthMm: 200, sampleLengthMm: 300, sampleGrams: 4.8, coreGrams: 95 } })
     expect(parseState(serializeState(s))).toEqual(s)
   })
 
@@ -36,7 +36,7 @@ describe('storage', () => {
     expect(s.unit).toBe('in')
     expect(s.seam).toBeNull()
     expect(s.papers).toEqual([
-      { id: 'a', name: '', kind: 'roll', category: 'other', pattern: '', directional: false, width: null, length: 100, weigh: emptyWeigh() },
+      { id: 'a', name: '', kind: 'roll', category: 'other', width: null, length: 100, weigh: emptyWeigh() },
     ])
     expect(s.gifts[0]).toMatchObject({ name: 'X', l: 1, w: 2, h: null, qty: null, allowed: ['a'] })
   })

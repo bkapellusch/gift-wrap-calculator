@@ -65,9 +65,6 @@ export interface Roll {
   widthMm: number
   lengthMm: number
   kind?: 'roll' | 'sheet'
-  pattern?: string
-  /** Directional pattern: sheets may not be rotated on this paper. */
-  directional?: boolean
   /** Marks a hypothetical roll used to estimate what to buy; names the real roll it copies. */
   virtualOf?: string
   /** For a leftover cut from another paper: the id of that paper. */

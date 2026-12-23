@@ -33,7 +33,7 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 
 ## Phase 3: Inventory and persistence
 - [x] **3.1** Persistence for rolls, leftovers and gifts. Done as versioned JSON in browser localStorage, not SQLite (M)
-- [x] **3.2** Roll CRUD: name, pattern, width and remaining length (M)
+- [x] **3.2** Roll CRUD: name, width and remaining length (M)
 - [x] **3.3** Leftover sheet tracking, with the optimizer able to place gifts on leftovers first (L)
 - [x] **3.4** Distinguish reusable remnants from discarded waste, with a configurable minimum usable size (S)
 - [x] **3.5** Per-gift paper restriction (S)
@@ -56,7 +56,6 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - **5.5** A test or check that the printed and on-screen diagrams match the calculated cuts (S)
 
 ## Phase 6: Advanced
-- **6.1** Directional pattern support: no-rotate constraint per paper (M)
 - **6.2** OR-Tools CP-SAT solver with a time bound. Report optimality only when proven (L)
 - **6.3** Compare the solver against the heuristic and baseline (M)
 - **6.4** Alternative wrapping techniques, such as diagonal or pleated (L)

@@ -45,7 +45,7 @@ export function placementsFor(
   for (const p of all) {
     const i = out.findIndex((q) => Math.abs(q.widthMm - p.widthMm) < EPS && Math.abs(q.lengthMm - p.lengthMm) < EPS)
     if (i < 0) out.push(p)
-    // Same size reachable without rotating: keep that one, so directional paper can still use it.
+    // Same size reachable without rotating: keep that one.
     else if (out[i]!.rotated && !p.rotated) out[i] = p
   }
   return out
@@ -119,7 +119,6 @@ export function validateLayout(
       if (!valid) errors.push(`${label}: sheet ${w.toFixed(1)}×${h.toFixed(1)} mm is not a valid wrap for this box`)
       if (p.rollId !== roll.id) errors.push(`${label}: roll id mismatch`)
       if (!isEligible(gift, roll)) errors.push(`${label}: this gift is restricted from that paper`)
-      if (roll.directional && p.placed.rotated) errors.push(`${label}: rotated on directional paper`)
 
       if (p.xMm < -EPS || p.yMm < -EPS || p.xMm + w > roll.widthMm + EPS || p.yMm + h > roll.lengthMm + EPS)
         errors.push(`${label}: extends beyond the roll`)

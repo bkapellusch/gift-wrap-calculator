@@ -66,7 +66,7 @@ export function enumerateSheetOptions(
 
 /**
  * Lay each option on paper. With rotation allowed, the sheet can go either way
- * round; for directional patterns pass allowRotation=false so "around" always
+ * round; with allowRotation=false "around" always
  * runs across the roll width.
  */
 export function placeOptions(

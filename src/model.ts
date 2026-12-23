@@ -44,8 +44,6 @@ export interface PaperRow {
   name: string
   kind: 'roll' | 'sheet'
   category: PaperCategory
-  pattern: string
-  directional: boolean
   width: number | null
   length: number | null
   weigh: WeighNotes
@@ -76,6 +74,6 @@ export function defaultState(): AppState {
     margin: 0.5,
     minUsable: 6,
     gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
-    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', category: 'other', pattern: '', directional: false, width: 30, length: 300, weigh: emptyWeigh() }],
+    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', category: 'other', width: 30, length: 300, weigh: emptyWeigh() }],
   }
 }

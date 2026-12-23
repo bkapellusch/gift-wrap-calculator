@@ -1,5 +1,5 @@
 import { baselineLayout, placementsFor, summarize, type Layout, type Placement, type RollLayout } from './layout'
-import { isEligible, optionsOnPaper, paperWeight, transposed } from './paper'
+import { isEligible, paperWeight, transposed } from './paper'
 import { unplacedReason, type Unplaced } from './plan'
 import type { Allowances, Gift, PlacedSheetOption, Roll } from './types'
 
@@ -64,7 +64,7 @@ function packVariant(items: Item[], rolls: Roll[], order: SortKey, compact: bool
       const W = st.roll.widthMm
       const L = st.roll.lengthMm
       const weight = paperWeight(st.roll)
-      let options = optionsOnPaper(item.options, st.roll)
+      let options = item.options
       if (compact && options.length) {
         const min = Math.min(...options.map((p) => p.widthMm * p.lengthMm))
         options = options.filter((p) => p.widthMm * p.lengthMm <= min * (1 + 1e-9))
@@ -152,7 +152,7 @@ export function optimize(
     return Array.from({ length: gift.quantity }, (_, unit) => ({ giftIndex, gift, unit, options }))
   })
   // A plain sheet can be laid either way round; try both.
-  const turned = rolls.map((r) => (r.kind === 'sheet' && !r.directional ? transposed(r) : r))
+  const turned = rolls.map((r) => (r.kind === 'sheet' ? transposed(r) : r))
   const stocks = rolls.some((r, i) => turned[i] !== r) ? [rolls, turned] : [rolls]
 
   let best = baselineLayout(gifts, rolls, allowances, allowRotation)

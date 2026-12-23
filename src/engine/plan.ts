@@ -1,4 +1,4 @@
-import { isEligible, optionsOnPaper, paperWeight } from './paper'
+import { isEligible, paperWeight } from './paper'
 import { enumerateSheetOptions, placeOptions } from './sheet'
 import { DEFAULT_ALLOWANCES, type Allowances, type Gift, type PlacedSheetOption, type Roll } from './types'
 
@@ -67,7 +67,7 @@ export function planSequential(
       for (const roll of rolls) {
         if (!isEligible(gift, roll)) continue
         anyEligible = true
-        for (const p of optionsOnPaper(placements, roll)) {
+        for (const p of placements) {
           if (p.widthMm > roll.widthMm) continue
           anyFits = true
           if ((used[roll.id] ?? 0) + p.lengthMm > roll.lengthMm) continue

@@ -1,4 +1,4 @@
-import type { Gift, PlacedSheetOption, Roll } from './types'
+import type { Gift, Roll } from './types'
 
 /**
  * How much consuming one unit of area from this paper counts against a layout.
@@ -16,12 +16,7 @@ export function isEligible(gift: Gift, paper: Roll): boolean {
   return !ids || ids.length === 0 || ids.includes(paper.virtualOf ?? paper.id)
 }
 
-/** Sheet placements usable on this paper: directional paper forbids rotation. */
-export function optionsOnPaper(options: PlacedSheetOption[], paper: Roll): PlacedSheetOption[] {
-  return paper.directional ? options.filter((o) => !o.rotated) : options
-}
-
-/** The same paper turned a quarter turn. Only meaningful for non-directional sheets. */
+/** The same paper turned a quarter turn. Only meaningful for leftover sheets. */
 export function transposed(paper: Roll): Roll {
   return { ...paper, widthMm: paper.lengthMm, lengthMm: paper.widthMm }
 }

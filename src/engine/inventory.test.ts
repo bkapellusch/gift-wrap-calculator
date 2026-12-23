@@ -38,16 +38,11 @@ describe('leftover sheets', () => {
   it('turns a leftover on its side when that is the only way to fit', () => {
     // 17 wide x 40 long cannot take a 25-wide sheet unrotated; 40 wide x 17 long can.
     const gifts = [gift('Book', 12, 8, 4)]
-    const l = optimize(gifts, [sheet('scrap', 17, 40, { directional: false })], allow)
+    const l = optimize(gifts, [sheet('scrap', 17, 40)], allow)
     expect(l.unplaced).toEqual([])
     expect(validateLayout(l, gifts, allow, true)).toEqual([])
   })
 
-  it('does not turn a directional leftover', () => {
-    const gifts = [gift('Book', 12, 8, 4)]
-    const l = optimize(gifts, [sheet('scrap', 17, 17, { directional: true })], allow)
-    expect(l.unplaced).toHaveLength(1)
-  })
 })
 
 describe('paper restrictions', () => {
@@ -67,19 +62,7 @@ describe('paper restrictions', () => {
     expect(baselineLayout(gifts, [roll('red', 30, 300)], allow, true).unplaced[0]!.reason).toBe('no-allowed-paper')
   })
 
-  it('never rotates on directional paper', () => {
-    const gifts = [gift('Book', 12, 8, 4, 3)]
-    const l = optimize(gifts, [roll('r', 60, 300, { directional: true })], allow)
-    expect(l.rolls[0]!.placements.every((p) => !p.placed.rotated)).toBe(true)
-    expect(validateLayout(l, gifts, allow, true)).toEqual([])
-  })
-
-  it('cannot place a gift on directional paper too narrow without rotating', () => {
-    const l = optimize([gift('Book', 12, 8, 4)], [roll('r', 17, 300, { directional: true })], allow)
-    expect(l.unplaced).toHaveLength(1)
-  })
-
-  it('the validator flags a restricted placement and a rotation on directional paper', () => {
+  it('the validator flags a placement on paper the gift is restricted from', () => {
     const gifts = [gift('Fancy', 12, 8, 4, 1, ['gold'])]
     const l = optimize(gifts, [roll('gold', 30, 300)], allow)
     l.rolls[0]!.roll = { ...l.rolls[0]!.roll, id: 'red' }

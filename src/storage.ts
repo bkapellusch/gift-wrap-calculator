@@ -43,8 +43,6 @@ export function parseState(text: string | null): AppState | null {
     name: str(p.name),
     kind: p.kind === 'sheet' ? 'sheet' : 'roll',
     category: isPaperCategory(p.category) ? p.category : 'other',
-    pattern: str(p.pattern),
-    directional: p.directional === true,
     width: num(p.width),
     length: num(p.length),
     weigh: weighNotes(p.weigh),

@@ -32,7 +32,7 @@ export function suggestPurchase(
   const seen = new Set<string>()
   let best: (PurchaseSuggestion & { area: number }) | undefined
   for (const r of real) {
-    const key = `${r.widthMm}|${r.directional ? 1 : 0}|${r.id}`
+    const key = `${r.widthMm}|${r.id}`
     if (seen.has(key)) continue
     seen.add(key)
     const virtual: Roll = {

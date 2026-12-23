@@ -205,8 +205,6 @@ const validPapers = computed<Roll[]>(() =>
       id: p.id,
       name: p.name.trim() || `Paper ${i + 1}`,
       kind: p.kind,
-      pattern: p.pattern.trim() || undefined,
-      directional: p.directional,
       widthMm: toMm(p.width!, state.unit),
       lengthMm: toMm(p.length!, state.unit),
     })),
@@ -317,8 +315,6 @@ const addPaper = (kind: 'roll' | 'sheet') =>
     kind,
     // Added while a category is showing: file it there, or it would vanish from the table.
     category: paperFilter.value === 'all' ? 'other' : paperFilter.value,
-    pattern: '',
-    directional: false,
     width: null,
     length: null,
     weigh: emptyWeigh(),
@@ -376,8 +372,6 @@ function confirmCuts() {
       name: p.name,
       kind: 'sheet',
       category: categoryOf.get(p.madeFrom ?? '') ?? 'other',
-      pattern: p.pattern ?? '',
-      directional: !!p.directional,
       width: displayDown(p.widthMm),
       length: displayDown(p.lengthMm),
       weigh: emptyWeigh(),
@@ -562,20 +556,14 @@ function resetAll() {
           <Column header="Length">
             <template #body="{ data }"><InputNumber v-model="data.length" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Length" /></template>
           </Column>
-          <Column header="Pattern">
-            <template #body="{ data }"><InputText v-model="data.pattern" placeholder="optional" aria-label="Pattern" fluid /></template>
-          </Column>
           <Column header="Photo">
             <template #body="{ data }">
               <div class="actions nowrap">
                 <button v-if="photos[data.id]" type="button" class="thumb" title="View photo" aria-label="View pattern photo" @click="viewing = data.id"><img :src="photos[data.id]" alt="" /></button>
-                <Button :icon="photos[data.id] ? 'pi pi-refresh' : 'pi pi-camera'" severity="secondary" text rounded :aria-label="photos[data.id] ? 'Replace pattern photo' : 'Add pattern photo'" :title="photos[data.id] ? 'Replace photo' : 'Add a photo of the pattern'" @click="pickPhoto(data.id)" />
+                <Button v-if="!photos[data.id]" icon="pi pi-camera" severity="secondary" text rounded aria-label="Add pattern photo" title="Add a photo of the pattern" @click="pickPhoto(data.id)" />
                 <Button v-if="photos[data.id]" icon="pi pi-times" severity="danger" text rounded aria-label="Remove pattern photo" title="Remove photo" @click="delete photos[data.id]" />
               </div>
             </template>
-          </Column>
-          <Column header="Directional">
-            <template #body="{ data }"><Checkbox v-model="data.directional" binary aria-label="Directional pattern: never rotated" /></template>
           </Column>
           <Column header="">
             <template #body="{ data }">
