@@ -551,7 +551,11 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .table { margin: 0.5rem 0 0.75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .hint { color: var(--p-text-muted-color, #666); font-size: 0.9rem; margin: 0.25rem 0 0.5rem; }
-.p-inputnumber-input.num, input.num { width: 6.5rem; }
+/* Top-align cells so a note under one input does not push that input out of line with the rest of the row. */
+.table td { vertical-align: top; }
+.table .p-inputnumber { width: 6rem; }
+.table .p-inputnumber-input { width: 100%; }
+.table small.hint { display: block; margin: 0.35rem 0 0; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
 .stat { background: var(--p-surface-50, #fafafa); border: 1px solid var(--p-content-border-color, #ddd); border-radius: var(--p-content-border-radius, 8px); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .stat-value { font-size: 1.35rem; font-weight: 700; }
