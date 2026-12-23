@@ -10,6 +10,9 @@
     "test": "node -e \"for (const d of ['.vitest-cache','.vitest-vite']) require('fs').rmSync('node_modules/'+d,{recursive:true,force:true})\" && vitest run"
   },
   "dependencies": {
+    "@primeuix/themes": "^2.0.3",
+    "primeicons": "^8.1.0",
+    "primevue": "^4.5.5",
     "vue": "^3.5.48"
   },
   "devDependencies": {
