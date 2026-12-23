@@ -17,6 +17,7 @@ describe('App', () => {
     expect(html).toContain('aria-label="Settings"') // the gear that opens the settings dialog
     expect(html).not.toContain('Seam overlap') // settings stay hidden until opened
     expect(html).toContain('aria-label="Estimate length by weight"') // each roll gets a weigh button
+    expect(html).toContain('aria-label="Add pattern photo"') // and a button to photograph its pattern
   })
 })
 

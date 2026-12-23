@@ -70,4 +70,6 @@ export interface Roll {
   directional?: boolean
   /** Marks a hypothetical roll used to estimate what to buy; names the real roll it copies. */
   virtualOf?: string
+  /** For a leftover cut from another paper: the id of that paper. */
+  madeFrom?: string
 }

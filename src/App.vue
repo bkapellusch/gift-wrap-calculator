@@ -33,11 +33,49 @@ import { parseLookupInput } from './lookup/codes'
 import { lookupProduct } from './lookup/lookup'
 import { buildProviders, loadBricksetKey, saveBricksetKey } from './lookup/providers'
 import type { Confidence, Source } from './lookup/types'
+import { loadPhotos, savePhotos, shrinkImage } from './photos'
 import { loadState, saveState } from './storage'
 
 const state = reactive(loadState())
 const saveOk = ref(true)
 watch(state, () => (saveOk.value = saveState(state)), { deep: true })
+
+// Pattern photos live apart from the main state, keyed by paper id.
+const photos = reactive(loadPhotos())
+const photosOk = ref(true)
+watch(photos, () => (photosOk.value = savePhotos(photos)), { deep: true })
+const photoMessage = ref('')
+const viewing = ref('')
+const photoInput = ref<HTMLInputElement | null>(null)
+let photoFor = ''
+const viewedName = computed(() => state.papers.find((p) => p.id === viewing.value)?.name.trim() || 'Paper')
+// Forget photos of paper that is gone (removed, or used up by confirming cuts).
+watch(
+  () => state.papers.map((p) => p.id).join(),
+  () => {
+    const ids = new Set(state.papers.map((p) => p.id))
+    for (const id of Object.keys(photos)) if (!ids.has(id)) delete photos[id]
+  },
+  { immediate: true },
+)
+function pickPhoto(id: string) {
+  photoFor = id
+  photoMessage.value = ''
+  photoInput.value?.click()
+}
+async function onPhoto(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = '' // so choosing the same file again still fires
+  if (!file || !photoFor) return
+  const id = photoFor
+  try {
+    const url = await shrinkImage(file)
+    if (state.papers.some((p) => p.id === id)) photos[id] = url
+  } catch {
+    photoMessage.value = 'Could not read that file as a picture. Try a JPEG or PNG photo.'
+  }
+}
 
 const unit = computed(() => state.unit)
 const showSettings = ref(false)
@@ -275,6 +313,7 @@ const addPaper = (kind: 'roll' | 'sheet') =>
   })
 function removePaper(id: string) {
   state.papers = state.papers.filter((p) => p.id !== id)
+  delete photos[id]
   for (const g of state.gifts) g.allowed = g.allowed.filter((a) => a !== id)
 }
 const unitOptions = [
@@ -317,6 +356,7 @@ function confirmCuts() {
   }
   for (const p of after) {
     if (known.has(p.id)) continue
+    if (p.madeFrom && photos[p.madeFrom]) photos[p.id] = photos[p.madeFrom]!
     state.papers.push({
       id: p.id,
       name: p.name,
@@ -353,6 +393,7 @@ function resetAll() {
   if (!window.confirm('Delete all gifts and paper and start over?')) return
   state.gifts = []
   state.papers = []
+  for (const id of Object.keys(photos)) delete photos[id]
 }
 </script>
 
@@ -371,6 +412,12 @@ function resetAll() {
       <Button label="Open settings" text size="small" @click="showSettings = true" />
     </Message>
     <Message v-if="!saveOk" severity="error" size="small">Could not save to this browser. Your changes will be lost when you close the page.</Message>
+    <Message v-if="!photosOk" severity="error" size="small">Could not save the pattern photos: browser storage is full. Remove a photo or two.</Message>
+
+    <input ref="photoInput" type="file" accept="image/*" hidden @change="onPhoto" />
+    <Dialog :visible="!!viewing" modal dismissable-mask :header="viewedName" :style="{ width: '34rem' }" :breakpoints="{ '640px': '95vw' }" @update:visible="viewing = ''">
+      <img v-if="photos[viewing]" :src="photos[viewing]" :alt="'Pattern of ' + viewedName" class="photo-large" />
+    </Dialog>
 
     <WeighRoll :paper="weighing" :unit="state.unit" @close="weighing = null" @apply="applyWeighed" />
 
@@ -498,6 +545,15 @@ function resetAll() {
           <Column header="Pattern">
             <template #body="{ data }"><InputText v-model="data.pattern" placeholder="optional" aria-label="Pattern" fluid /></template>
           </Column>
+          <Column header="Photo">
+            <template #body="{ data }">
+              <div class="actions nowrap">
+                <button v-if="photos[data.id]" type="button" class="thumb" title="View photo" aria-label="View pattern photo" @click="viewing = data.id"><img :src="photos[data.id]" alt="" /></button>
+                <Button :icon="photos[data.id] ? 'pi pi-refresh' : 'pi pi-camera'" severity="secondary" text rounded :aria-label="photos[data.id] ? 'Replace pattern photo' : 'Add pattern photo'" :title="photos[data.id] ? 'Replace photo' : 'Add a photo of the pattern'" @click="pickPhoto(data.id)" />
+                <Button v-if="photos[data.id]" icon="pi pi-times" severity="danger" text rounded aria-label="Remove pattern photo" title="Remove photo" @click="delete photos[data.id]" />
+              </div>
+            </template>
+          </Column>
           <Column header="Directional">
             <template #body="{ data }"><Checkbox v-model="data.directional" binary aria-label="Directional pattern: never rotated" /></template>
           </Column>
@@ -515,6 +571,7 @@ function resetAll() {
             </div>
           </template>
         </DataTable>
+        <Message v-if="photoMessage" severity="warn" size="small" role="status">{{ photoMessage }}</Message>
         <div class="actions">
           <Button label="Add roll" icon="pi pi-plus" severity="secondary" @click="addPaper('roll')" />
           <Button label="Add leftover sheet" icon="pi pi-plus" severity="secondary" @click="addPaper('sheet')" />
@@ -609,6 +666,9 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .stat { background: var(--p-surface-50, #fafafa); border: 1px solid var(--p-content-border-color, #ddd); border-radius: var(--p-content-border-radius, 8px); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .stat-value { font-size: 1.35rem; font-weight: 700; }
 .stat-label { color: var(--p-text-muted-color, #666); font-size: 0.85rem; }
+.thumb { padding: 0; border: 1px solid var(--p-content-border-color, #ddd); border-radius: 6px; background: none; cursor: pointer; line-height: 0; }
+.thumb img { width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: 5px; }
+.photo-large { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
 .tag-gap { margin: 0 0.25rem 0.25rem 0; }
 .p-message { margin: 0.5rem 0; }
 </style>

@@ -117,6 +117,7 @@ export function applyLayout(
         name: `${paper.name} leftover`,
         kind: 'sheet',
         pattern: paper.pattern,
+        madeFrom: paper.id,
         directional: paper.directional,
         widthMm: down(piece.widthMm),
         lengthMm: down(piece.lengthMm),
