@@ -45,6 +45,7 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [x] **4.1** Spike (see [docs/provider-research.md](docs/provider-research.md)): Brickset box dimensions confirmed with a real key (units very likely cm, unmeasured); Cloudflare blocks curl, so server access needs checking with Brickset; BrickLink and Rebrickable not assessed (M)
 - [x] **4.2** Provider abstraction interface (done: `src/lookup/types.ts`, empty provider list in `providers.ts`). Research says lookups need a small server-side proxy (hidden key, undocumented CORS, per-IP limits) (S)
 - [x] **4.3** LEGO set number lookup through a local server endpoint (`server/bricksetProxy.ts`, served by the Vite dev and preview servers) that holds the key. Verified end to end against the live API with set 75192-1. Only works under `npm run dev` or `npm run preview`; a deployed static site would need its own server (M)
+- [x] **4.4** Barcode lookup (UPC-A, EAN-13, EAN-8, GTIN-14, check digit verified) through UPCitemdb's free plan, via `server/upcitemdbProxy.ts`. Verified end to end. Its sizes are free text from shop listings and may be the item, not the box, so they are "low" confidence (M)
 - [x] **4.6** Dimension provenance: store source and confidence, allow manual override (M)
 - [x] **4.7** Local cache of verified measurements (M)
 - [x] **4.8** Graceful fallback to manual entry on failure, missing data or rate limits (S)

@@ -22,7 +22,7 @@ export function putProduct(cache: ProductCache, product: Product): ProductCache 
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const SOURCES = ['manual', 'brickset', 'bricklink']
+const SOURCES = ['manual', 'brickset', 'bricklink', 'upcitemdb']
 const CONFIDENCES = ['verified', 'high', 'medium', 'low']
 
 /** Rebuild a cache from stored text, dropping any entry that is malformed. */

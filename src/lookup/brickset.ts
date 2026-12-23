@@ -19,6 +19,7 @@ export function createBricksetProvider(
     id: 'brickset',
     supports: (kind) => kind === 'lego',
     async lookup(key): Promise<ProviderResult> {
+      if (key.kind !== 'lego') return { status: 'not-found' }
       const apiKey = getKey().trim()
 
       let res: Response

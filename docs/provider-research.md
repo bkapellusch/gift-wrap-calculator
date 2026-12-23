@@ -69,6 +69,34 @@ removed on 2026-12-22 when that work was put on hold; it is still in git history
   it. It is served by the Vite dev and preview servers only. Verified end to end: set
   75192-1 returned box size 46.0 / 53.3 / 38.5.
 
+## UPCitemdb (barcodes, checked 2026-12-23)
+
+Read from the docs (getting-started, responses, plan, api-rate-limits pages under
+<https://www.upcitemdb.com/wp/docs/main/development/>, and the terms at
+<https://devs.upcitemdb.com/termsofservice>), then checked with three real calls.
+
+- **Free plan, no key or sign-up:** `GET https://api.upcitemdb.com/prod/trial/lookup?upc=<code>`.
+  Limits are per IP address: 100 requests a day, a burst of 6 lookups a minute, and
+  1 request every 10 seconds sustained. The live `X-RateLimit-Limit` header said 100.
+  Paid plans (DEV, PRO) use `/prod/v1/` with `user_key` and `key_type: 3scale` headers;
+  prices were not on any page that could be read.
+- **Errors** come back as `{ code, message }`: `NOT_FOUND` (404), `INVALID_UPC` and
+  `INVALID_QUERY` (400), `EXCEED_LIMIT` and `TOO_FAST` (429), `SERVER_ERR` (50x). The docs
+  say to back off after `TOO_FAST`, or the block gets longer.
+- **Browsers cannot call it directly.** The live reply's `Access-Control-Allow-Origin`
+  is `https://www.upcitemdb.com` only. So, like Brickset, lookups go through the app's
+  server (`server/upcitemdbProxy.ts`).
+- **`dimension` is free text** from shop listings, and is not described in the docs (its
+  description is a copy of `model`'s). Live values: `"8 X 1X 1 inches"` (a paring knife)
+  and `"7.5 X 5 X 2 inches"` (a guitar hanger). A LEGO set (75526, UPC 673419266635) came
+  back with an empty `dimension`. There is no telling whether a size is the item or its
+  box, so it is treated as "low" confidence and only read when it is exactly three
+  numbers in one unit. `weight` is free text too ("0.1 Pounds", "4.25 lbs") and unused.
+- **Terms:** the docs say nothing about caching, attribution or personal use. The terms
+  license use "solely for Customer's operations", allow blocking an IP address without
+  notice, and promise nothing about accuracy. Caching each result locally keeps use far
+  below the daily limit.
+
 ## Implications
 
 1. Lookups go through a server (today the Vite dev or preview server). A static website
@@ -85,5 +113,7 @@ removed on 2026-12-22 when that work was put on hold; it is still in git history
 ## Still to verify
 
 - Measure a physical box for a looked-up set to confirm the units of `dimensions`.
+- Look up a few boxed gifts by barcode and measure them, to see how often UPCitemdb's
+  `dimension` is the box rather than the item, and whether other formats turn up.
 - Read BrickLink's API documentation in a browser to confirm whether packing dimensions
   are exposed.

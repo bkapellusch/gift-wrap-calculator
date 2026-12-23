@@ -93,7 +93,7 @@ const lookupInput = ref('')
 const lookupBusy = ref(false)
 const lookupMessage = ref('')
 const lookupMissCode = ref('') // set when a blank gift can be added for a code that was not found
-const sourceLabel: Record<Source, string> = { manual: 'entered by you', brickset: 'Brickset', bricklink: 'BrickLink' }
+const sourceLabel: Record<Source, string> = { manual: 'entered by you', brickset: 'Brickset', bricklink: 'BrickLink', upcitemdb: 'UPCitemdb' }
 const confidenceHint: Record<Confidence, string> = {
   verified: 'confirmed against the box',
   high: 'high confidence',
@@ -126,7 +126,10 @@ async function runLookup() {
           code: p.key,
           note: `Box size from ${sourceLabel[p.source]}${outcome.fromCache ? ' (saved earlier)' : ''}, ${confidenceHint[p.confidence]}.`,
         })
-        lookupMessage.value = `Added "${p.name}". Measure the real box if you can.`
+        lookupMessage.value =
+          p.source === 'upcitemdb'
+            ? `Added "${p.name}". This size comes from shop listings and may be the item rather than its box: measure the box if you can.`
+            : `Added "${p.name}". Measure the real box if you can.`
         lookupInput.value = ''
         return
       }
@@ -140,7 +143,10 @@ async function runLookup() {
         return
       case 'not-found':
         lookupMissCode.value = outcome.key.cacheKey
-        lookupMessage.value = 'Brickset has no set with that number. Check the number, or enter the dimensions by hand.'
+        lookupMessage.value =
+          outcome.key.kind === 'barcode'
+            ? 'UPCitemdb does not know that barcode. Check the number, or enter the dimensions by hand.'
+            : 'Brickset has no set with that number. Check the number, or enter the dimensions by hand.'
     }
   } finally {
     lookupBusy.value = false
@@ -170,7 +176,9 @@ function rememberGift(g: GiftRow) {
   g.note = 'Saved by you: this size will fill in next time.'
 }
 
-const lookupCodeOk = computed(() => parseLookupInput(lookupInput.value).ok)
+const lookupParse = computed(() => parseLookupInput(lookupInput.value))
+const lookupCodeOk = computed(() => lookupParse.value.ok)
+const lookupCodeHelp = computed(() => (lookupParse.value.ok ? '' : lookupParse.value.message))
 
 // Keep what the user typed meaning the same physical size when the unit changes.
 watch(
@@ -657,17 +665,17 @@ function resetAll() {
       <template #content>
         <form class="lookup" @submit.prevent="runLookup">
           <div class="field grow">
-            <label for="lookup">Add by LEGO set number</label>
-            <InputText id="lookup" v-model="lookupInput" placeholder="e.g. 75192 or 75192-1" fluid />
+            <label for="lookup">Add by LEGO set number or barcode</label>
+            <InputText id="lookup" v-model="lookupInput" placeholder="e.g. 75192, or the barcode number under the bars" fluid />
           </div>
           <Button type="submit" :label="lookupBusy ? 'Looking up…' : 'Look up'" icon="pi pi-search" :loading="lookupBusy" :disabled="!lookupInput.trim()" />
           <Button v-if="lookupMissCode" type="button" label="Add a blank gift for this code" severity="secondary" @click="addBlankForCode" />
         </form>
-        <Message v-if="lookupInput.trim() && !lookupCodeOk" severity="secondary" size="small">LEGO set numbers look like 75192 or 75192-1.</Message>
+        <Message v-if="lookupInput.trim() && !lookupCodeOk" severity="secondary" size="small">{{ lookupCodeHelp }}</Message>
         <Message v-if="lookupMessage" severity="info" size="small" role="status">{{ lookupMessage }}</Message>
 
         <DataTable :value="state.gifts" data-key="id" :expanded-rows="giftExpanded" size="small" striped-rows class="table">
-          <template #empty>No gifts yet. Add one below, or look one up by LEGO set number.</template>
+          <template #empty>No gifts yet. Add one below, or look one up by LEGO set number or barcode.</template>
           <Column header="Name" style="min-width: 11rem">
             <template #body="{ data }">
               <InputText v-model="data.name" aria-label="Gift name" fluid />

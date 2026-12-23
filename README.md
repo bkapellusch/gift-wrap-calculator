@@ -24,6 +24,7 @@ Planning stage. The features below are requirements and proposals, not implement
 
 - Look up product names and **outer retail packaging dimensions**, not assembled product dimensions or shipping carton dimensions.
 - Look up LEGO sets by set number (implemented, using Brickset).
+- Look up other products by barcode (implemented, using UPCitemdb's free plan). Its sizes come from shop listings, may be the item rather than the box, and are often missing, so they are low confidence.
 - Investigate the [Brickset API](https://brickset.com/article/52664/api-version-3-documentation/) for LEGO packaging dimensions and [BrickLink](https://www.bricklink.com/) as a secondary source.
 - Store the source and confidence of retrieved dimensions, allow manual corrections, and cache verified measurements locally.
 - Always support manual entry when lookup fails or packaging dimensions are missing.

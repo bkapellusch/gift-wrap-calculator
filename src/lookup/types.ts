@@ -1,5 +1,5 @@
 /** Where a measurement came from. */
-export type Source = 'manual' | 'brickset' | 'bricklink'
+export type Source = 'manual' | 'brickset' | 'bricklink' | 'upcitemdb'
 
 /**
  * How far to trust it. 'verified' means a person checked it against the real box.
@@ -29,6 +29,8 @@ export interface Product {
 
 export type LookupKey =
   | { kind: 'lego'; setNumber: string; cacheKey: string }
+  /** A retail barcode (UPC-A, EAN-13, EAN-8 or GTIN-14), digits only, check digit already verified. */
+  | { kind: 'barcode'; code: string; cacheKey: string }
 
 export type ProviderResult =
   | { status: 'found'; name: string; dims?: Dimensions; confidence: Confidence }

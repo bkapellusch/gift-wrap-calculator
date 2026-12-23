@@ -91,6 +91,7 @@ The gear button at the top right opens **Settings**: units (inches or centimeter
 ## Good to know
 
 - **Your information is saved in your browser, on this computer only.** Use the same browser each time, and the same address (`http://localhost:5173`). If you clear your browser's history or site data, your gifts and paper are deleted. There's no backup, so be careful with that.
+- **Barcode lookup.** On the Gifts tab you can also type the number printed under a product's barcode. The app asks UPCitemdb, a free product database, for its name and size. Sizes there are often missing, and are sometimes the item rather than its box, so measure the box when you can. It allows about 100 lookups a day.
 - **LEGO set lookup is optional.** On the Gifts tab you can type a LEGO set number to fill in the box size automatically. This needs a free key from [Brickset](https://brickset.com/tools/webservices/requestkey). Paste the key into **Settings → LEGO set lookup**. Without a key, just type the sizes in yourself.
 - **From Black Friday to Christmas** the app wears a Christmas theme. That's on purpose.
 

@@ -1,13 +1,7 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { jsonPostMiddleware, type ProxyResponse } from './jsonPost'
 
 export const PROXY_PATH = '/api/brickset/getSets'
 const UPSTREAM = 'https://brickset.com/api/v3.asmx/getSets'
-const MAX_BODY = 4096
-
-export interface ProxyResponse {
-  status: number
-  body: string
-}
 
 const json = (status: number, message: string): ProxyResponse => ({
   status,
@@ -51,28 +45,6 @@ export async function handleBricksetRequest(
   return { status: res.status, body: text }
 }
 
-/** Connect-style middleware around the handler, for the Vite dev and preview servers. */
-export function bricksetMiddleware(getEnvKey: () => string) {
-  return (req: IncomingMessage, res: ServerResponse) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let tooBig = false
-    req.on('data', (c: Buffer) => {
-      size += c.length
-      if (size > MAX_BODY) tooBig = true
-      else chunks.push(c)
-    })
-    req.on('end', async () => {
-      const out = tooBig
-        ? json(413, 'Request too large')
-        : await handleBricksetRequest(
-            { method: req.method ?? '', bodyText: Buffer.concat(chunks).toString('utf8') },
-            { envKey: getEnvKey() },
-          )
-      res.statusCode = out.status
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.setHeader('Cache-Control', 'no-store')
-      res.end(out.body)
-    })
-  }
-}
+/** The handler as middleware for the Vite dev and preview servers. */
+export const bricksetMiddleware = (getEnvKey: () => string) =>
+  jsonPostMiddleware((req) => handleBricksetRequest(req, { envKey: getEnvKey() }))

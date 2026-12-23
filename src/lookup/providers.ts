@@ -1,4 +1,5 @@
 import { createBricksetProvider } from './brickset'
+import { createUpcitemdbProvider } from './upcitemdb'
 import type { ProductProvider } from './types'
 
 export const BRICKSET_KEY_STORE = 'gift-wrap-calculator:brickset-key'
@@ -23,12 +24,10 @@ export function saveBricksetKey(key: string, store: Store | undefined = globalTh
 }
 
 /**
- * Lookup sources, tried in order. Brickset is called directly from the browser
- * with the user's own key, which lives only in this browser's storage and is
- * never part of the app's source or build. If this app is ever hosted for other
- * people, each person must use their own key, or lookups should move behind a
- * server (see docs/provider-research.md).
+ * Lookup sources, tried in order; each answers only the kind of code it knows.
+ * Brickset takes LEGO set numbers, UPCitemdb takes barcodes. Both are reached
+ * through this app's own server (see docs/provider-research.md).
  */
 export function buildProviders(getBricksetKey: () => string): ProductProvider[] {
-  return [createBricksetProvider(getBricksetKey)]
+  return [createBricksetProvider(getBricksetKey), createUpcitemdbProvider()]
 }
