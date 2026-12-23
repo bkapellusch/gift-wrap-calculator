@@ -3,12 +3,12 @@ import Button from 'primevue/button'
 import Card from 'primevue/card'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
+import Dialog from 'primevue/dialog'
 import DataTable from 'primevue/datatable'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import MultiSelect from 'primevue/multiselect'
-import Panel from 'primevue/panel'
 import Password from 'primevue/password'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
@@ -34,6 +34,7 @@ const saveOk = ref(true)
 watch(state, () => (saveOk.value = saveState(state)), { deep: true })
 
 const unit = computed(() => state.unit)
+const showSettings = ref(false)
 
 // Product lookup: cache of dimensions found or confirmed earlier.
 const productCache = ref(loadCache())
@@ -339,41 +340,57 @@ function resetAll() {
 
 <template>
   <main class="page">
-    <header>
-      <h1>Gift Wrap Calculator</h1>
-      <p class="hint">Work out how much wrapping paper a pile of gifts needs, and where to cut it. Your gifts and paper are saved in this browser.</p>
+    <header class="top">
+      <div>
+        <h1>Gift Wrap Calculator</h1>
+        <p class="hint">Work out how much wrapping paper a pile of gifts needs, and where to cut it. Your gifts and paper are saved in this browser.</p>
+      </div>
+      <Button icon="pi pi-cog" severity="secondary" rounded aria-label="Settings" title="Settings" @click="showSettings = true" />
     </header>
 
-    <Card>
-      <template #title>Settings</template>
-      <template #content>
-        <div class="grid">
-          <div class="field">
-            <label for="unit">Units</label>
-            <Select v-model="state.unit" input-id="unit" :options="unitOptions" option-label="label" option-value="value" fluid />
-          </div>
-          <div class="field">
-            <label for="seam">Seam overlap</label>
-            <InputNumber v-model="state.seam" input-id="seam" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
-          </div>
-          <div class="field">
-            <label for="margin">End margin</label>
-            <InputNumber v-model="state.margin" input-id="margin" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
-          </div>
-          <div class="field">
-            <label for="minUsable">Keep leftovers at least</label>
-            <InputNumber v-model="state.minUsable" input-id="minUsable" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
-          </div>
-          <div class="field check">
-            <Checkbox v-model="state.allowRotation" input-id="rotate" binary />
-            <label for="rotate">Allow sheet rotation</label>
-          </div>
+    <Message v-if="!settingsOk" severity="error" size="small">
+      Seam overlap, end margin and minimum leftover size must be zero or more.
+      <Button label="Open settings" text size="small" @click="showSettings = true" />
+    </Message>
+    <Message v-if="!saveOk" severity="error" size="small">Could not save to this browser. Your changes will be lost when you close the page.</Message>
+
+    <Dialog v-model:visible="showSettings" modal dismissable-mask header="Settings" :style="{ width: '34rem' }" :breakpoints="{ '640px': '95vw' }">
+      <h3 class="dialog-heading">Wrapping</h3>
+      <div class="grid">
+        <div class="field">
+          <label for="unit">Units</label>
+          <Select v-model="state.unit" input-id="unit" :options="unitOptions" option-label="label" option-value="value" fluid />
         </div>
-        <Message v-if="!settingsOk" severity="error" size="small">Seam overlap, end margin and minimum leftover size must be zero or more.</Message>
-        <Message v-if="!saveOk" severity="error" size="small">Could not save to this browser. Your changes will be lost when you close the page.</Message>
-        <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test.</p>
-      </template>
-    </Card>
+        <div class="field">
+          <label for="seam">Seam overlap</label>
+          <InputNumber v-model="state.seam" input-id="seam" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+        </div>
+        <div class="field">
+          <label for="margin">End margin</label>
+          <InputNumber v-model="state.margin" input-id="margin" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+        </div>
+        <div class="field">
+          <label for="minUsable">Keep leftovers at least</label>
+          <InputNumber v-model="state.minUsable" input-id="minUsable" :min="0" :max-fraction-digits="3" :use-grouping="false" :suffix="' ' + unit" fluid />
+        </div>
+        <div class="field check">
+          <Checkbox v-model="state.allowRotation" input-id="rotate" binary />
+          <label for="rotate">Allow sheet rotation</label>
+        </div>
+      </div>
+      <Message v-if="!settingsOk" severity="error" size="small">Seam overlap, end margin and minimum leftover size must be zero or more.</Message>
+      <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test.</p>
+
+      <h3 class="dialog-heading">LEGO set lookup</h3>
+      <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
+      <div class="field">
+        <label for="bskey">Or paste a key here</label>
+        <Password v-model="bricksetKey" input-id="bskey" :feedback="false" toggle-mask autocomplete="off" fluid />
+      </div>
+      <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
+      <Message v-if="!keySaved" severity="error" size="small">Could not save the key to this browser.</Message>
+      <template #footer><Button label="Done" icon="pi pi-check" @click="showSettings = false" /></template>
+    </Dialog>
 
     <Card>
       <template #title>Gifts</template>
@@ -388,15 +405,6 @@ function resetAll() {
         </form>
         <Message v-if="lookupInput.trim() && !lookupCodeOk" severity="secondary" size="small">LEGO set numbers look like 75192 or 75192-1.</Message>
         <Message v-if="lookupMessage" severity="info" size="small" role="status">{{ lookupMessage }}</Message>
-        <Panel :header="'Lookup settings' + (bricksetKey ? '' : ' (a Brickset API key is needed for LEGO sets)')" toggleable collapsed class="settings-panel">
-          <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>
-          <div class="field">
-            <label for="bskey">Or paste a key here</label>
-            <Password v-model="bricksetKey" input-id="bskey" :feedback="false" toggle-mask autocomplete="off" />
-          </div>
-          <p class="hint">A key pasted here is stored only in this browser and sent only to this app's own server, which forwards it to Brickset. It is ignored when the server already has a key.</p>
-          <Message v-if="!keySaved" severity="error" size="small">Could not save the key to this browser.</Message>
-        </Panel>
 
         <DataTable :value="state.gifts" data-key="id" size="small" striped-rows class="table">
           <template #empty>No gifts yet. Add one below, or look one up by LEGO set number.</template>
@@ -531,6 +539,8 @@ function resetAll() {
 body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text-color, #222); font-family: system-ui, sans-serif; }
 .page { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; display: flex; flex-direction: column; gap: 1rem; }
 .page h1 { margin: 0 0 0.25rem; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.dialog-heading { margin: 0.5rem 0; font-size: 1.05rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; align-items: end; margin-bottom: 0.75rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; }
 .field label { font-weight: 600; font-size: 0.9rem; }
@@ -538,7 +548,6 @@ body { margin: 0; background: var(--p-surface-100, #f4f4f5); color: var(--p-text
 .field.check label { font-weight: 400; }
 .field.grow { flex: 1 1 14rem; }
 .lookup { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
-.settings-panel { margin: 0.75rem 0; }
 .table { margin: 0.5rem 0 0.75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .hint { color: var(--p-text-muted-color, #666); font-size: 0.9rem; margin: 0.25rem 0 0.5rem; }

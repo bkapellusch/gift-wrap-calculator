@@ -35,7 +35,7 @@ export async function handleBricksetRequest(
     return json(400, 'Invalid set number')
 
   const key = opts.envKey.trim() || (typeof body.apiKey === 'string' ? body.apiKey.trim() : '')
-  if (!key) return json(401, 'No Brickset API key: set BRICKSET_API_KEY in .env.local and restart, or paste a key in Lookup settings')
+  if (!key) return json(401, 'No Brickset API key: set BRICKSET_API_KEY in .env.local and restart, or paste a key in Settings (the gear icon)')
 
   let res: Response
   try {

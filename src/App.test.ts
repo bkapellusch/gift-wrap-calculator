@@ -12,5 +12,7 @@ describe('App', () => {
     expect(html).toContain('Cutting diagram for Roll 1')
     expect(html).toContain('I made these cuts')
     expect(html).not.toContain('Internal error')
+    expect(html).toContain('aria-label="Settings"') // the gear that opens the settings dialog
+    expect(html).not.toContain('Seam overlap') // settings stay hidden until opened
   })
 })
