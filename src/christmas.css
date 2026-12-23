@@ -1,0 +1,40 @@
+/*
+ * The Christmas theme, on from Black Friday through Christmas Day (see season.ts).
+ * Everything here hangs off the theme-christmas class on <html>; the red accent
+ * itself comes from the PrimeVue preset in main.ts.
+ */
+
+/* A pale green page with faint snow, so white cards still stand out. */
+html.theme-christmas body {
+  background-color: #eef5ee;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgb(255 255 255 / 0.9) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 80%, rgb(255 255 255 / 0.8) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 45% 60%, rgb(255 255 255 / 0.7) 0 1px, transparent 2px);
+  background-size: 90px 90px, 130px 130px, 70px 70px;
+}
+
+/* A candy-cane stripe across the top of the window. */
+html.theme-christmas body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 6px;
+  z-index: 1000;
+  background: repeating-linear-gradient(135deg, #c62828 0 14px, #fff 14px 28px, #2e7d32 28px 42px, #fff 42px 56px);
+}
+
+html.theme-christmas .page h1 {
+  color: #b71c1c;
+}
+html.theme-christmas .page h1::before {
+  content: '🎄 ';
+}
+html.theme-christmas .page h1::after {
+  content: ' 🎁';
+}
+
+/* Cards get a green ribbon along the top. */
+html.theme-christmas .p-card {
+  border-top: 4px solid #2e7d32;
+}
