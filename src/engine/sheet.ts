@@ -9,6 +9,12 @@ import {
 
 const EPS = 1e-9
 
+/** Round up to a multiple of `stepMm`, ignoring float noise so an exact multiple stays put. */
+export function roundUp(valueMm: number, stepMm?: number): number {
+  if (!stepMm || stepMm <= 0) return valueMm
+  return Math.ceil(valueMm / stepMm - 1e-9) * stepMm
+}
+
 /** Sheet needed when the box is wrapped with axial length A, cross-section B and height C. */
 export function sheetFor(
   axialMm: number,
@@ -24,8 +30,8 @@ export function sheetFor(
     axialMm,
     crossMm,
     depthMm,
-    aroundMm: 2 * (crossMm + depthMm) + allowances.seamOverlapMm,
-    alongMm: axialMm + 2 * endMm,
+    aroundMm: roundUp(2 * (crossMm + depthMm) + allowances.seamOverlapMm, allowances.roundUpToMm),
+    alongMm: roundUp(axialMm + 2 * endMm, allowances.roundUpToMm),
   }
 }
 

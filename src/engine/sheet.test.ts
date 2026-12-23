@@ -107,3 +107,23 @@ describe('minimumPaperAreaMm2', () => {
     ).toThrow(RangeError)
   })
 })
+
+describe('rounding sheet sizes up', () => {
+  const inch = 25.4
+  const a = { seamOverlapMm: inch, endMarginMm: inch / 2, roundUpToMm: inch }
+
+  it('rounds each dimension up to a whole step, and leaves exact multiples alone', () => {
+    // around = 2(4+3) + 1 = 15 in exactly; along = 6.2 + 2(1.5+0.5) = 10.2 -> 11 in
+    const s = sheetFor(6.2 * inch, 4 * inch, 3 * inch, a)
+    expect(s.aroundMm / inch).toBeCloseTo(15, 9)
+    expect(s.alongMm / inch).toBeCloseTo(11, 9)
+  })
+
+  it('never makes a sheet smaller, and is off when no step is given', () => {
+    const exact = sheetFor(6.2 * inch, 4.3 * inch, 3 * inch, { ...a, roundUpToMm: undefined })
+    const rounded = sheetFor(6.2 * inch, 4.3 * inch, 3 * inch, a)
+    expect(rounded.aroundMm).toBeGreaterThanOrEqual(exact.aroundMm)
+    expect(rounded.alongMm).toBeGreaterThanOrEqual(exact.alongMm)
+    expect(Number.isInteger(Math.round((rounded.aroundMm / inch) * 1e6) / 1e6)).toBe(true)
+  })
+})

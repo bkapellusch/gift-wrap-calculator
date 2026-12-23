@@ -195,6 +195,7 @@ const giftList = computed(() => validGifts.value.map((x) => x.gift))
 const allowances = computed(() => ({
   seamOverlapMm: toMm(state.seam ?? 0, state.unit),
   endMarginMm: toMm(state.margin ?? 0, state.unit),
+  roundUpToMm: toMm(1, state.unit), // whole inches or centimetres: finer cuts are not practical with a ruler
 }))
 const minUsableMm = computed(() => toMm(state.minUsable ?? 0, state.unit))
 
@@ -398,7 +399,7 @@ function resetAll() {
         </div>
       </div>
       <Message v-if="!settingsOk" severity="error" size="small">Seam overlap, end margin and minimum leftover size must be zero or more.</Message>
-      <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test.</p>
+      <p class="hint">Seam and end-margin defaults are placeholders until validated by a physical wrapping test. Sheet sizes are rounded up to the next whole {{ state.unit === 'in' ? 'inch' : 'centimeter' }} so cuts are easy to measure.</p>
 
       <h3 class="dialog-heading">LEGO set lookup</h3>
       <p class="hint">The best place for your Brickset key is <code>BRICKSET_API_KEY</code> in <code>.env.local</code> on the machine running <code>npm run dev</code> (restart after changing it): it never reaches the page. Lookups only work while the app is served by <code>npm run dev</code> or <code>npm run preview</code>.</p>

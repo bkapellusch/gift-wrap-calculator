@@ -22,6 +22,8 @@ export interface Allowances {
   seamOverlapMm: number
   /** Extra paper per end, added on top of C/2 for the end fold. */
   endMarginMm: number
+  /** Round each sheet dimension up to a multiple of this, so cuts land on whole ruler marks. Omit for exact sizes. */
+  roundUpToMm?: number
 }
 
 export const DEFAULT_ALLOWANCES: Allowances = {
