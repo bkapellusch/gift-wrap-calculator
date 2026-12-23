@@ -2,6 +2,8 @@
 
 Calculate how much wrapping paper is needed for a collection of gifts and generate efficient cutting layouts that minimize paper waste.
 
+**Just want to use it?** See [QUICKSTART.md](QUICKSTART.md) for step-by-step instructions to run it on your own computer, no development experience needed.
+
 ## Project status
 
 Planning stage. The features below are requirements and proposals, not implemented functionality.
