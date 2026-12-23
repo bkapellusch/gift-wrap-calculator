@@ -27,7 +27,7 @@ import { applyLayout, layoutRemnants } from './engine/remnants'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
 import WeighRoll from './WeighRoll.vue'
-import { emptyWeigh, uid, type GiftRow, type PaperRow, type WeighNotes } from './model'
+import { emptyWeigh, PAPER_CATEGORIES, uid, type GiftRow, type PaperRow, type WeighNotes } from './model'
 import { loadCache, putProduct, saveCache } from './lookup/cache'
 import { parseLookupInput } from './lookup/codes'
 import { lookupProduct } from './lookup/lookup'
@@ -305,6 +305,7 @@ const addPaper = (kind: 'roll' | 'sheet') =>
     id: uid(),
     name: kind === 'roll' ? `Roll ${state.papers.length + 1}` : `Leftover ${state.papers.length + 1}`,
     kind,
+    category: 'other',
     pattern: '',
     directional: false,
     width: null,
@@ -320,6 +321,7 @@ const unitOptions = [
   { label: 'inches', value: 'in' },
   { label: 'centimeters', value: 'cm' },
 ]
+const categoryOptions = [...PAPER_CATEGORIES]
 const kindOptions = [
   { label: 'Roll', value: 'roll' },
   { label: 'Leftover sheet', value: 'sheet' },
@@ -343,6 +345,7 @@ function confirmCuts() {
   )
     return
 
+  const categoryOf = new Map(state.papers.map((p) => [p.id, p.category]))
   const after = applyLayout(validPapers.value, l, minUsableMm.value, uid)
   const byId = new Map(after.map((p) => [p.id, p]))
   const validIds = new Set(validPapers.value.map((p) => p.id))
@@ -361,6 +364,7 @@ function confirmCuts() {
       id: p.id,
       name: p.name,
       kind: 'sheet',
+      category: categoryOf.get(p.madeFrom ?? '') ?? 'other',
       pattern: p.pattern ?? '',
       directional: !!p.directional,
       width: displayDown(p.widthMm),
@@ -535,6 +539,9 @@ function resetAll() {
           </Column>
           <Column header="Type" style="min-width: 10rem">
             <template #body="{ data }"><Select v-model="data.kind" :options="kindOptions" option-label="label" option-value="value" aria-label="Type" fluid /></template>
+          </Column>
+          <Column header="Category" style="min-width: 9rem">
+            <template #body="{ data }"><Select v-model="data.category" :options="categoryOptions" option-label="label" option-value="value" aria-label="Category" fluid /></template>
           </Column>
           <Column header="Width">
             <template #body="{ data }"><InputNumber v-model="data.width" :min="0" :max-fraction-digits="3" :use-grouping="false" input-class="num" aria-label="Width" /></template>

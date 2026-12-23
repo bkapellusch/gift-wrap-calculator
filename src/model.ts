@@ -29,11 +29,21 @@ export interface WeighNotes {
 
 export const emptyWeigh = (): WeighNotes => ({ sampleWidthMm: null, sampleLengthMm: null, sampleGrams: null, coreGrams: null })
 
+/** What occasion a paper is for. Add new ones here; stored papers with an unknown value fall back to 'other'. */
+export const PAPER_CATEGORIES = [
+  { value: 'christmas', label: 'Christmas' },
+  { value: 'birthday', label: 'Birthday' },
+  { value: 'other', label: 'Other' },
+] as const
+export type PaperCategory = (typeof PAPER_CATEGORIES)[number]['value']
+export const isPaperCategory = (v: unknown): v is PaperCategory => PAPER_CATEGORIES.some((c) => c.value === v)
+
 /** One piece of paper in stock as typed, in the display unit. */
 export interface PaperRow {
   id: string
   name: string
   kind: 'roll' | 'sheet'
+  category: PaperCategory
   pattern: string
   directional: boolean
   width: number | null
@@ -66,6 +76,6 @@ export function defaultState(): AppState {
     margin: 0.5,
     minUsable: 6,
     gifts: [{ id: uid(), name: 'Gift 1', l: 12, w: 8, h: 4, qty: 1, allowed: [], code: '', note: '' }],
-    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', pattern: '', directional: false, width: 30, length: 300, weigh: emptyWeigh() }],
+    papers: [{ id: rollId, name: 'Roll 1', kind: 'roll', category: 'other', pattern: '', directional: false, width: 30, length: 300, weigh: emptyWeigh() }],
   }
 }

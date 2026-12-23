@@ -1,4 +1,4 @@
-import { defaultState, emptyWeigh, uid, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
+import { defaultState, emptyWeigh, isPaperCategory, uid, type AppState, type GiftRow, type PaperRow, type WeighNotes } from './model'
 
 export const STORAGE_KEY = 'gift-wrap-calculator:state'
 
@@ -42,6 +42,7 @@ export function parseState(text: string | null): AppState | null {
     id: str(p.id) || uid(),
     name: str(p.name),
     kind: p.kind === 'sheet' ? 'sheet' : 'roll',
+    category: isPaperCategory(p.category) ? p.category : 'other',
     pattern: str(p.pattern),
     directional: p.directional === true,
     width: num(p.width),
