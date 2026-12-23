@@ -11,6 +11,7 @@ import Message from 'primevue/message'
 import MultiSelect from 'primevue/multiselect'
 import Password from 'primevue/password'
 import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
@@ -27,7 +28,7 @@ import { applyLayout, layoutRemnants } from './engine/remnants'
 import type { Gift, Roll } from './engine/types'
 import { convert, fromMm, toMm } from './engine/units'
 import WeighRoll from './WeighRoll.vue'
-import { emptyWeigh, PAPER_CATEGORIES, uid, type GiftRow, type PaperRow, type WeighNotes } from './model'
+import { emptyWeigh, PAPER_CATEGORIES, uid, type GiftRow, type PaperCategory, type PaperRow, type WeighNotes } from './model'
 import { loadCache, putProduct, saveCache } from './lookup/cache'
 import { parseLookupInput } from './lookup/codes'
 import { lookupProduct } from './lookup/lookup'
@@ -300,12 +301,22 @@ const kindLabel = (p: Roll) => (p.kind === 'sheet' ? 'leftover sheet' : 'roll')
 
 const addGift = () =>
   state.gifts.push({ id: uid(), name: `Gift ${state.gifts.length + 1}`, l: null, w: null, h: null, qty: 1, allowed: [], code: '', note: '' })
+/** Which paper the inventory table shows. Only the table is filtered: the plan always uses all paper. */
+const paperFilter = ref<'all' | PaperCategory>('all')
+const shownPapers = computed(() =>
+  paperFilter.value === 'all' ? state.papers : state.papers.filter((p) => p.category === paperFilter.value),
+)
+const filterOptions = computed(() => [
+  { value: 'all', label: `All (${state.papers.length})` },
+  ...PAPER_CATEGORIES.map((c) => ({ value: c.value, label: `${c.label} (${state.papers.filter((p) => p.category === c.value).length})` })),
+])
 const addPaper = (kind: 'roll' | 'sheet') =>
   state.papers.push({
     id: uid(),
     name: kind === 'roll' ? `Roll ${state.papers.length + 1}` : `Leftover ${state.papers.length + 1}`,
     kind,
-    category: 'other',
+    // Added while a category is showing: file it there, or it would vanish from the table.
+    category: paperFilter.value === 'all' ? 'other' : paperFilter.value,
     pattern: '',
     directional: false,
     width: null,
@@ -532,8 +543,10 @@ function resetAll() {
     <Card>
       <template #title>Paper in stock</template>
       <template #content>
-        <DataTable :value="state.papers" data-key="id" :expanded-rows="paperExpanded" size="small" striped-rows class="table">
-          <template #empty>No paper yet. Add a roll or a leftover sheet below.</template>
+        <SelectButton v-model="paperFilter" :options="filterOptions" option-label="label" option-value="value" :allow-empty="false" aria-label="Show paper by category" />
+        <p v-if="paperFilter !== 'all'" class="hint">Showing {{ shownPapers.length }} of {{ state.papers.length }}. Paper that is hidden here is still used in the plan.</p>
+        <DataTable :value="shownPapers" data-key="id" :expanded-rows="paperExpanded" size="small" striped-rows class="table">
+          <template #empty>{{ state.papers.length ? 'No paper in this category.' : 'No paper yet. Add a roll or a leftover sheet below.' }}</template>
           <Column header="Name" style="min-width: 10rem">
             <template #body="{ data }"><InputText v-model="data.name" aria-label="Paper name" fluid /></template>
           </Column>
