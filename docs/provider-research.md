@@ -90,3 +90,34 @@ building on it.
 - Read UPCitemdb's terms of service for caching and storage rules.
 - Read BrickLink's API documentation in a browser to confirm whether packing
   dimensions are exposed.
+
+## Verified with a real key (2026-12-22)
+
+- A key was issued by Brickset. Terms in the email: for complementary apps and
+  educational or personal use, not competitors or look-alikes; keys can be revoked for
+  misuse; contact Brickset to lift the daily cap for widespread use.
+- A real `getSets` response for set 75192-1 (via a browser) returned
+  `dimensions: { height: 46.0, width: 53.3, depth: 38.5 }` and no `weight`.
+  `modelDimensions` was `21.0 / 84.0 / 56.0`, which matches the description text
+  (21 cm high, 84 cm long, 56 cm wide), so the model values are centimeters.
+- **Units of `dimensions` are very likely centimeters**: 46 inches would be 117 cm, far
+  larger than any LEGO box, and the model values in the same payload are metric. This is
+  an inference, not a measurement. Confirm against a physical box before trusting it
+  beyond "medium" confidence.
+- The response also returns `barcode: { EAN, UPC }`, `packagingType: "Box"`, and the
+  usual set fields. Both barcodes pass the GTIN check digit test.
+- **Cloudflare blocks command-line requests.** Two `curl` calls (POST and GET) to
+  `https://brickset.com/api/v3.asmx/getSets` from a developer machine returned HTTP 403
+  with a Cloudflare "Sorry, you have been blocked" page; the same URL worked in a
+  browser. A server-side proxy may be blocked the same way. Do not try to evade the
+  block. Before building the proxy, ask Brickset how servers should call the API, or
+  whether the server's address can be allowed.
+- The key must be kept out of source control and out of browser code (`.env.local`,
+  git-ignored; `.env.example` is the template).
+
+## Browser access and the local server (2026-12-22)
+
+- A browser lookup from the page failed: Brickset sends no CORS headers (confirmed from a plain Node request, which got HTTP 200 with no `Access-Control-Allow-Origin`), so the browser refuses to show the reply.
+- A plain Node `fetch` from this machine succeeds, while `curl` was blocked by Cloudflare. So a server on the user's own machine works without disguising the request.
+- `server/bricksetProxy.ts` forwards one validated set number per request, reads the key from `BRICKSET_API_KEY` in `.env.local`, and never returns it. It is served by the Vite dev and preview servers only. Verified end to end: set 75192-1 returned box size 46.0 / 53.3 / 38.5.
+- Hosting the app on a static site would need its own server endpoint, and Brickset may treat a hosted server differently from a developer machine (Cloudflare). Ask Brickset before relying on that.

@@ -41,18 +41,18 @@ Derived from [README.md](README.md). Items are ordered by roadmap phase. Within 
 - [x] **3.7** Multi-roll optimization (done); buying is a suggestion of how much more of an existing roll to buy (M)
 
 ## Phase 4: Product lookup
-- [x] **4.1** Spike (desk research, see [docs/provider-research.md](docs/provider-research.md)): Brickset has retail-box dimensions, UPCitemdb has unstructured strings, BrickLink and Rebrickable not assessed. Still to verify with a real key: Brickset units, UPCitemdb terms (M)
-- **4.2** Provider abstraction interface, so the engine is independent of providers. Research says lookups need a small server-side proxy (hidden key, undocumented CORS, per-IP limits) (S)
-- **4.3** LEGO set number lookup (M)
-- **4.4** UPC-A/EAN-13 entry, with check-digit validation (S)
-- **4.5** UPCitemdb general lookup (M)
-- **4.6** Dimension provenance: store source and confidence, allow manual override (M)
-- **4.7** Local cache of verified measurements (M)
-- **4.8** Graceful fallback to manual entry on failure, missing data or rate limits (S)
-- **4.9** Secure API credential handling (S)
+- [x] **4.1** Spike (see [docs/provider-research.md](docs/provider-research.md)): Brickset box dimensions confirmed with a real key (units very likely cm, unmeasured); Cloudflare blocks curl, so server access needs checking with Brickset; UPCitemdb has unstructured strings; BrickLink and Rebrickable not assessed. Still open: UPCitemdb terms (M)
+- [x] **4.2** Provider abstraction interface (done: `src/lookup/types.ts`, empty provider list in `providers.ts`). Research says lookups need a small server-side proxy (hidden key, undocumented CORS, per-IP limits) (S)
+- [x] **4.3** LEGO set number lookup through a local server endpoint (`server/bricksetProxy.ts`, served by the Vite dev and preview servers) that holds the key. Verified end to end against the live API with set 75192-1. Only works under `npm run dev` or `npm run preview`; a deployed static site would need its own server (M)
+- [x] **4.4** UPC-A/EAN-13 entry, with check-digit validation (S)
+- **4.5** (mapper done, needs proxy) UPCitemdb general lookup (M)
+- [x] **4.6** Dimension provenance: store source and confidence, allow manual override (M)
+- [x] **4.7** Local cache of verified measurements (M)
+- [x] **4.8** Graceful fallback to manual entry on failure, missing data or rate limits (S)
+- [x] **4.9** Secure API credential handling: the key lives in `.env.local` (git-ignored) and is read only by the dev server; an optional key pasted in the page is kept in browser storage (S)
 
 ## Phase 5: Scanning and mobile
-- **5.1** Keyboard-wedge scanner support (USB/Bluetooth) (S)
+- [x] **5.1** Keyboard-wedge scanner support: the lookup box accepts typed or scanned digits and Enter. Untested with real hardware (S)
 - **5.2** Camera scanning with ZXing (M)
 - **5.3** Responsive and PWA layout, tested on a phone (M)
 - **5.4** Printable cut plan, with print output matching on-screen dimensions (M)
